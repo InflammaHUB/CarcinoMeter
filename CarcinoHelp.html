@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CarcinoMeter Help Guide</title>
+    
+    <style>
+        /* * Compiled Tailwind CSS (Preflight + Utilities) for OFFLINE use.
+         */
+
+        /* Preflight (Tailwind CSS Reset) */
+        *,::before,::after { box-sizing: border-box; border-width: 0; border-style: solid; border-color: #e5e7eb }
+        ::before,::after { --tw-content: '' }
+        html { line-height: 1.5; -webkit-text-size-adjust: 100%; -moz-tab-size: 4; tab-size: 4; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; font-feature-settings: normal; font-variation-settings: normal }
+        body { margin: 0; line-height: inherit }
+        hr { height: 0; color: inherit; border-top-width: 1px }
+        h1,h2,h3,h4,h5,h6 { font-size: inherit; font-weight: inherit }
+        a { color: inherit; text-decoration: inherit }
+        b,strong { font-weight: bolder }
+        code,kbd,samp,pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size: 1em }
+        small { font-size: 80% }
+        sub,sup { font-size: 75%; line-height: 0; position: relative; vertical-align: baseline }
+        sub { bottom: -0.25em }
+        sup { top: -0.5em }
+        table { text-indent: 0; border-color: inherit; border-collapse: collapse }
+        button,input,optgroup,select,textarea { font-family: inherit; font-size: 100%; font-weight: inherit; line-height: inherit; color: inherit; margin: 0; padding: 0 }
+        button,select { text-transform: none }
+        button,[type='button'],[type='reset'],[type='submit'] { -webkit-appearance: button; background-color: transparent; background-image: none }
+        :-moz-focusring { outline: auto }
+        :-moz-ui-invalid { box-shadow: none }
+        progress { vertical-align: baseline }
+        ::-webkit-inner-spin-button,::-webkit-outer-spin-button { height: auto }
+        [type='search'] { -webkit-appearance: textfield; outline-offset: -2px }
+        ::-webkit-search-decoration { -webkit-appearance: none }
+        ::-webkit-file-upload-button { -webkit-appearance: button; font: inherit }
+        summary { display: list-item }
+        blockquote,dl,dd,h1,h2,h3,h4,h5,h6,hr,figure,p,pre { margin: 0 }
+        fieldset { margin: 0; padding: 0 }
+        legend { padding: 0 }
+        ol,ul,menu { list-style: none; margin: 0; padding: 0 }
+        textarea { resize: vertical }
+        input::placeholder,textarea::placeholder { opacity: 1; color: #9ca3af }
+        button,[role="button"] { cursor: pointer }
+        :disabled { cursor: default }
+        img,svg,video,canvas,audio,iframe,embed,object { display: block; vertical-align: middle }
+        img,video { max-width: 100%; height: auto }
+        [hidden] { display: none }
+
+        /* Utilities */
+        .container { width: 100% }
+        @media (min-width: 640px) { .container { max-width: 640px } }
+        @media (min-width: 768px) { .container { max-width: 768px } }
+        @media (min-width: 1024px) { .container { max-width: 1024px } }
+        @media (min-width: 1280px) { .container { max-width: 1280px } }
+        @media (min-width: 1536px) { .container { max-width: 1536px } }
+        .font-sans { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji" }
+        .font-bold { font-weight: 700 }
+        .font-semibold { font-weight: 600 }
+        .text-3xl { font-size: 1.875rem; line-height: 2.25rem }
+        .text-2xl { font-size: 1.5rem; line-height: 2rem }
+        .text-xl { font-size: 1.25rem; line-height: 1.75rem }
+        .text-lg { font-size: 1.125rem; line-height: 1.75rem }
+        .text-base { font-size: 1rem; line-height: 1.5rem }
+        .text-sm { font-size: 0.875rem; line-height: 1.25rem }
+        .leading-relaxed { line-height: 1.625 }
+        .bg-gray-50 { background-color: #f9fafb }
+        .bg-white { background-color: #fff }
+        .bg-blue-100 { background-color: #dbeafe }
+        .bg-yellow-100 { background-color: #fef9c3 }
+        .bg-sky-100 { background-color: #e0f2fe }
+        .text-slate-800 { color: #1e293b }
+        .text-slate-900 { color: #0f172a }
+        .text-slate-600 { color: #475569 }
+        .text-red-600 { color: #dc2626 }
+        .text-blue-800 { color: #1e40af }
+        .text-yellow-800 { color: #854d0e }
+        .text-sky-800 { color: #075985 }
+        .p-1 { padding: 0.25rem }
+        .p-3 { padding: 0.75rem }
+        .p-4 { padding: 1rem }
+        .p-6 { padding: 1.5rem }
+        .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem }
+        .px-6 { padding-left: 1.5rem; padding-right: 1.5rem }
+        .pb-2 { padding-bottom: 0.5rem }
+        .pt-6 { padding-top: 1.5rem }
+        .pl-5 { padding-left: 1.25rem }
+        .pl-6 { padding-left: 1.5rem }
+        .m-2 { margin: 0.5rem }
+        .mt-2 { margin-top: 0.5rem }
+        .mb-3 { margin-bottom: 0.75rem }
+        .mb-4 { margin-bottom: 1rem }
+        .mb-6 { margin-bottom: 1.5rem }
+        .mb-8 { margin-bottom: 2rem }
+        .mb-10 { margin-bottom: 2.5rem }
+        .mt-6 { margin-top: 1.5rem }
+        .mt-12 { margin-top: 3rem }
+        .mr-2 { margin-right: 0.5rem }
+        .ml-2 { margin-left: 0.5rem }
+        .-mb-px { margin-bottom: -1px }
+        .mx-auto { margin-left: auto; margin-right: auto }
+        .mx-2 { margin-left: 0.5rem; margin-right: 0.5rem }
+        .space-y-1 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.25rem; margin-bottom: 0 }
+        .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; margin-bottom: 0 }
+        .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem; margin-bottom: 0 }
+        .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; margin-bottom: 0 }
+        .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 1.5rem; margin-bottom: 0 }
+        .space-y-8 > :not([hidden]) ~ :not([hidden]) { margin-top: 2rem; margin-bottom: 0 }
+        .max-w-4xl { max-width: 56rem }
+        .flex { display: flex }
+        .items-center { align-items: center }
+        .justify-end { justify-content: flex-end }
+        .border { border-width: 1px }
+        .border-b { border-bottom-width: 1px }
+        .border-b-2 { border-bottom-width: 2px }
+        .border-l-4 { border-left-width: 4px }
+        .border-t { border-top-width: 1px }
+        .border-gray-200 { border-color: #e5e7eb }
+        .border-gray-300 { border-color: #d1d5db }
+        .border-red-200 { border-color: #fecaca }
+        .border-blue-500 { border-color: #3b82f6 }
+        .border-yellow-500 { border-color: #eab308 }
+        .border-sky-500 { border-color: #0ea5e9 }
+        .rounded { border-radius: 0.25rem }
+        .rounded-lg { border-radius: 0.5rem }
+        .rounded-t-md { border-top-left-radius: 0.375rem; border-top-right-radius: 0.375rem }
+        .shadow-sm { box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05) }
+        .hover\:text-slate-900:hover { color: #0f172a }
+        .list-disc { list-style-type: disc }
+        .list-decimal { list-style-type: decimal }
+        .list-outside { list-style-position: outside }
+        .list-square { list-style-type: square }
+        .list-circle { list-style-type: circle }
+        .list-alpha { list-style-type: lower-alpha }
+        .text-center { text-align: center }
+        @media (min-width: 768px) {
+            .md\:p-10 { padding: 2.5rem }
+            .md\:text-lg { font-size: 1.125rem; line-height: 1.75rem }
+        }
+
+        /* End of compiled Tailwind CSS */
+
+        /* A simple style for the code blocks */
+        code {
+            background-color: #f3f4f6; /* gray-100 */
+            color: #dc2626; /* red-600 */
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+        /* Styles for Tabs */
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .tab-button {
+            background-color: #e5e7eb; /* gray-200 */
+            color: #374151; /* gray-700 */
+        }
+        .tab-button.active {
+            background-color: #fff;
+            color: #be123c; /* rose-700 */
+            border-bottom: 2px solid #be123c;
+        }
+
+        /* Bld/itlc rendering */
+        strong, b {
+            font-weight: bold;
+        }
+        em, i {
+            font-style: italic;
+        }
+    </style>
+</head>
+<body class="font-sans bg-gray-50 text-slate-800">
+
+    <div class="container max-w-4xl mx-auto p-6 md:p-10">
+
+        <header class="mb-10">
+            <h1 class="text-3xl font-bold text-slate-900">InflammaHUB: <span class="text-red-600">CarcinoMeter</span></h1>
+            <p class="text-xl text-slate-600 mt-2">A User Guide for Organoid Quantification</p>
+        </header>
+        
+        <div class="mb-6 border-b border-gray-300">
+            <nav class="flex -mb-px">
+                <button class="tab-button py-3 px-6 font-semibold text-lg rounded-t-md mr-2 active" onclick="openTab(event, 'guide')">
+                    User Guide
+                </button>
+                <button class="tab-button py-3 px-6 font-semibold text-lg rounded-t-md" onclick="openTab(event, 'changelog')">
+                    Changelog
+                </button>
+            </nav>
+
+        </div>
+
+        <div id="guide" class="tab-content active">
+            <section class="mb-8">
+                <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">1. Introduction: What is CarcinoMeter?</h2>
+                <div class="space-y-4 text-base md:text-lg leading-relaxed">
+                    <p>Welcome to CarcinoMeter, a tool from InflammaHUB.</p>
+                    <p>CarcinoMeter is a research tool designed for scientists to easily and automatically quantify organoids (or spheroids) images from microscopy. Its entire purpose is to replace subjective, manual measurements with <strong class="font-semibold">objective, fast, and reproducible data</strong>.</p>
+                    <p>It analyzes your images and extracts the most important metrics, like Area, Diameter, Circularity, and more, into a single <code>.csv</code> file ready for your analysis. This guide will walk you through how to get the best results from the program.</p>
+                </div>
+
+                <div class="flex justify-end items-center mb-4 mt-6">
+                    <button onclick="window.print()" class="font-bold text-sm text-slate-600 hover:text-slate-900">
+                        Print Guide
+                    </button>
+                    <span class="text-slate-600 mx-2">|</span>
+                    <button onclick="downloadGuide()" class="font-bold text-sm text-slate-600 hover:text-slate-900">
+                        Save Guide
+                    </button>
+                </div>
+
+            </section>
+
+            <section class="mb-8">
+                <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">2. How to Take Good Photos (The Key to Automation)</h2>
+                <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                    <p class="text-lg leading-relaxed mb-6">The quality of your analysis depends <strong class="text-red-600">entirely</strong> on the quality of your photos. The automatic process works best when your images are clear and consistent. To avoid using "Manual Processing", follow these tips:</p>
+                    
+                    <ul class="list-disc list-outside space-y-4 pl-5 text-base md:text-lg">
+                        <li>
+                            <strong class="font-semibold text-slate-900">Critical Focus:</strong> This is the most important rule. The <strong class="font-semibold">edge</strong> of your organoid <em>must</em> be in sharp focus. An out-of-focus or "blurry" edge is the #1 reason for automatic failure.
+                        </li>
+                        <li>
+                            <strong class="font-semibold text-slate-900">Good Contrast:</strong> The program needs to clearly see the difference between your organoid and the background.
+                            <ul class="list-square list-outside pl-6 mt-2 space-y-2 text-base">
+                                <li><strong>Brightfield:</strong> Aim for a bright, clean background and a clearly defined, darker organoid.</li>
+                                <li><strong>Fluorescence:</strong> Aim for a bright, glowing organoid and a background that is as close to pure black as possible.</li>
+                            </ul>
+                        </li>
+                        <li>
+                            <strong class="font-semibold text-slate-900">Even Illumination:</strong> An uneven background will confuse the program. Avoid "vignetting" (dark corners) or "banding" (faint stripes). The background should be uniform.
+                        </li>
+                        <li>
+                            <strong class="font-semibold text-slate-900">Proper Framing:</strong> Center your organoid in the image. Do not let any part of the organoid touch the edges of the picture frame.
+                        </li>
+                        <li>
+                            <strong class="font-semibold text-slate-900">Calibration Photo (Essential):</strong> To get measurements in millimeters (mm), you <em>must</em> have a calibration photo.
+                            <ul class="list-square list-outside pl-6 mt-2 space-y-2 text-base">
+                                <li>Take a separate picture of a <strong class="font-semibold">1mm stage micrometer</strong> (a microscope ruler).</li>
+                                <li>You <strong class="text-red-600">must</strong> use the <strong class="font-semibold">exact same objective lens, camera, and zoom settings</strong> that you used to take your organoid photos.</li>
+                            </ul>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="mb-8">
+                <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">3. Step-by-Step: Using the GUI</h2>
+
+                <div class="bg-blue-100 border-l-4 border-blue-500 text-blue-800 p-4 mb-6" role="alert">
+                    <p class="font-bold">Pro-Tip: Keep an eye on the Event Log!</p>
+                    <p class="mt-2">The bottom-left panel shows real-time updates and errors. For example, if your CSV file fails to save because it is open in Excel, the log will warn you!</p>
+                </div>
+                
+                <div class="space-y-6">
+                    <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                        <h3 class="text-xl font-bold mb-3">Step 1: Left Panel Settings</h3>
+                        <p class="mb-4">Configure your dataset parameters before loading any images.</p>
+                        <ul class="list-decimal list-outside pl-5 space-y-3">
+                            <li>
+                                <strong>Conversion Factor:</strong>
+                                <p>Enter the factor to convert pixels to millimeters manually, or click <strong>Generate Factor...</strong> to use a calibration image (1mm ruler) to calculate it visually.</p>
+                            </li>
+                            <li><strong>CSV Format:</strong> Choose <code>USA</code> (commas) or <code>BRA</code> (semicolons) based on your region's Excel settings.</li>
+                            <li><strong>File Extension:</strong> Type your image format (e.g., <code>png</code>, <code>jpg</code>, <code>tif</code>) without the dot.</li>
+                            <li>
+                                <strong>Analysis Mode:</strong> Choose the microscopy method used to acquire your images.
+                                <ul class="list-square list-outside pl-6 mt-2 space-y-1 text-base">
+                                    <li><code>Brightfield</code>: (Default) For standard light microscopy (dark organoid on a light background).</li>
+                                    <li><code>Fluorescence</code>: For fluorescence microscopy (bright organoid on a dark background).</li>
+                                </ul>
+                            </li>
+                            <li><strong>Output Color:</strong> Choose if the visual output files should be generated in <code>Color</code> or <code>Grayscale</code> (ideal for printing).</li>
+                            <li><strong>Scale Bar:</strong> Check the box and set the size in mm to automatically draw a scale bar on the processed images.</li>
+                        </ul>
+                        
+                        <div class="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-800 p-4 mt-6" role="alert">
+                            <p class="font-bold">IMPORTANT: Consistency is Key</p>
+                            <p>Your Conversion Factor is a scientific constant <strong>only</strong> for a specific setup. It is tied to your exact microscope, objective lens, camera, and any zoom settings. If you change any of these, you <strong>must</strong> generate a new Conversion Factor.</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                        <h3 class="text-xl font-bold mb-3">Step 2: Load Folder</h3>
+                        <p>Click the <strong>Load Folder...</strong> button on the left panel to select the directory containing your images. The program will scan the folder for the file extension you specified.</p>
+                    </div>
+
+                    <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                        <h3 class="text-xl font-bold mb-3">Step 3: Right Panel Processing</h3>
+                        <p class="mb-4">Once a folder is successfully loaded, the central Processing Menu will unlock.</p>
+                        <ul class="list-decimal list-outside pl-5 space-y-2">
+                            <li>
+                                <strong>Automatic Batch Analysis:</strong> Runs on <em>all</em> images in the folder automatically. It's fast, objective, and best for good, clear photos.
+                                <p class="mt-2 text-blue-800 bg-blue-100 p-3 rounded-md">
+                                    <strong class="font-semibold">Pro-Tip:</strong> Run Automatic Processing first! You can quickly evaluate the image quality by checking the generated <code>_detail.png</code> files, then use Manual Mode only on the specific images that failed.
+                                </p>
+                            </li>
+                            <li><strong>Manual Processing:</strong> Analyzes images <em>one by one</em>. It lets you select an image from a dropdown, adjust <strong>Brightness and Contrast</strong> sliders to isolate the organoid, preview the result, and click <strong>Measure</strong> to process and save it. Perfect for difficult or low-contrast images.</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                        <h3 class="text-xl font-bold mb-3">Step 4: Find Your Results</h3>
+                        <p>Once finished, go back to your original image folder. You will find a new folder named <code>[Your Folder Name]_CarcinoMeter</code>. All your visual outputs and the CSV data file are inside.</p>
+                    </div>
+
+                </div>
+            </section>
+
+            <section class="mb-8">
+                <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">4. Understanding Your Output Files</h2>
+                
+                <div class="mb-8">
+                    <h3 class="text-xl font-bold mb-3">The CSV File: <code>[Your Folder Name]_analysis.csv</code></h3>
+                    <p class="mb-6">This is your main data file, ready for Excel or Prism. Here is what each column means and how it's calculated:</p>
+                    
+                    <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                        <div class="space-y-4">
+                            <div>
+                                <strong class="font-semibold text-slate-900">Image:</strong> The original filename.
+                            </div>
+                            <div>
+                                <strong class="font-semibold text-slate-900">Processing_Mode:</strong> <code>Automatic</code> or <code>Manual</code> (how the data was generated).
+                            </div>
+                            <div>
+                                <strong class="font-semibold text-slate-900">Area (px/mm2):</strong> The total surface area of the organoid.
+                                <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>cv2.contourArea()</code></span>
+                            </div>
+                            <div>
+                                <strong class="font-semibold text-slate-900">Diameter (px/mm):</strong> The diameter of a <em>perfect circle</em> that would have the <em>same area</em> as your organoid.
+                                <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>2 * sqrt(Area / pi)</code></span>
+                            </div>
+                            <div>
+                                <strong class="font-semibold text-slate-900">Perimeter (px/mm):</strong> The <em>real, jagged</em> length of the organoid's boundary, pixel by pixel.
+                                <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>cv2.arcLength(contour, True)</code></span>
+                            </div>
+                            <div>
+                                <strong class="font-semibold text-slate-900">Convex_Hull (px/mm):</strong> The length of the <em>smooth, "elastic band"</em> perimeter stretched around the outside of the organoid.
+                                <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>cv2.arcLength(cv2.convexHull(contour), True)</code></span>
+                            </div>
+                            <div>
+                                <strong class="font-semibold text-slate-900">Height (min) (px/mm):</strong> The <em>shortest</em> side of the bounding box that fits around the pheroid.
+                                <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>min(w, h)</code> from <code>cv2.boundingRect()</code></span>
+                            </div>
+                            <div>
+                                <strong class="font-semibold text-slate-900">Width (max) (px/mm):</strong> The <em>longest</em> side of the bounding box that fits around the organoid.
+                                <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>max(w, h)</code> from <code>cv2.boundingRect()</code></span>
+                            </div>
+                            <div>
+                                <strong class="font-semibold text-slate-900">Circularity:</strong> A measure of roundness (1.0 = a perfect circle).
+                                <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> Based on the mathematical property of isoperimetric inequality. In standard geometry, the <strong>Perimeter</strong> would be used. However, pixelated images have jagged edges, which artificially inflates the perimeter. By using the <strong>Convex Hull</strong>, the formula ignores minor surface roughness and gives you a much more stable and reliable measure of its macro-roundness. Formula: <code>(4 * pi * Area) / (Convex_Hull^2)</code></span>
+                            </div>
+                            <div>
+                                <strong class="font-semibold text-slate-900">Aspect_Ratio:</strong> A measure of "elongation" (1.0 = perfectly proportional).
+                                <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>Height (min) / Width (max)</code></span>
+                            </div>
+                        </div>
+
+                        <div class="bg-sky-100 border-l-4 border-sky-500 text-sky-800 p-4 mt-6" role="alert">
+                            <p class="font-bold">Scientific Context: Why are Circularity and Aspect Ratio important?</p>
+                            <p class="mt-2">Organoid <code>Diameter</code> is often used as a predictor for a hypoxic core. However, this prediction is only valid if the organoid is sufficiently <strong>round</strong>. <code>Circularity</code> and <code>Aspect_Ratio</code> are provided to validate this assumption. Values close to 1.0 indicate a round, proportional spheroid, making your <code>Diameter</code> measurement a reliable metric for this kind of analysis.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-8">
+                    <h3 class="text-xl font-bold mb-3">The Image Files</h3>
+                    <p class="mb-6">For each organoid (e.g., <code>organoid_01.png</code>), you will get:</p>
+
+                    <div class="space-y-4">s
+                        <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                            <strong class="font-semibold text-slate-900 text-lg"><code>..._quantified.png</code></strong>
+                            <p class="mt-2">This is your main visual result. It shows the original image with all analysis drawn on top: all 8 calculated metrics, the scale bar, and the contour lines (purple = real, green = hull, blue = box).</p>
+                        </div>
+
+                        <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                            <strong class="font-semibold text-slate-900 text-lg"><code>..._detail.png</code></strong>
+                            <p class="mt-2">This is your 3-panel diagnostic plot, used to validate the analysis.</p>
+                            <ul class="list-disc list-outside pl-5 mt-3 space-y-2">
+                                <li><strong>Original:</strong> Your source image.</li>
+                                <li><strong>Threshold:</strong> <span class="bg-yellow-100 text-yellow-800 font-semibold p-1 rounded">This is the most important image for troubleshooting!</span> This is the black-and-white "mask" the computer used. The organoid <em>must</em> be a single, solid white shape. If it's fragmented, the analysis will be wrong.</li>
+                                <li><strong>Validation:</strong> A clean view of just the contour lines, with no text.</li>
+                            </ul>
+                        </div>
+
+                        <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                            <strong class="font-semibold text-slate-900 text-lg"><code>..._clean.png</code></strong>
+                            <p class="mt-2">This image is <strong class="font-semibold">only</strong> created if you set a scale bar. It is your original photo with only the scale bar added. It's perfect for presentations or publications.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="mb-8">
+                <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">5. Log Files</h2>
+                <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm text-base md:text-lg leading-relaxed space-y-4">
+                   <p>For troubleshooting and record-keeping, CarcinoMeter automatically saves a plain text log file for <strong>every</strong> session you run.</p>
+                   <ul class="list-disc list-outside pl-5">
+                        <li><strong>Where are they?</strong> You can find all log files in your main <strong><code>Documents</code></strong> folder, inside a new folder named <strong><code>Carcinologs</code></strong>.</li>
+                        <li><strong>What's inside?</strong> Each <code>.txt</code> file is a complete, timestamped copy of everything you saw in the console window during that session. If you encounter an error, this file is extremely useful for debugging.</li>
+                   </ul>
+                </div>
+            </section>
+        </div>
+
+        <div id="changelog" class="tab-content">
+            <section class="mb-8">
+                <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">Program Changelog</h2>
+                <div class="space-y-8">
+                    
+                    <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                        <h3 class="text-xl font-bold text-slate-900">Version: 1.0.0 <span class="text-base font-normal text-slate-600 ml-2">(Release)</span></h3>
+                        <ul class="list-disc list-outside pl-6 mt-4 space-y-3">
+                            <li>
+                                <strong class="font-semibold text-slate-800">Official Release - CarcinoMeter v1.0</strong><br>
+                                <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                    <li>Complete transition from Command Line Interface (CLI) to an interactive Graphical User Interface (GUI).</li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </div>
+
+                </div>
+            </section>
+        </div>
+
+        <footer class="mt-12 pt-6 border-t border-gray-300 text-center">
+            <p class="text-sm text-slate-600">InflammaHUB: CarcinoMeter | Laboratório de Inflamação (IBCCF/UFRJ)</p>
+        </footer>
+
+    </div>
+
+    <script>
+        function openTab(event, tabId) {
+            let tabContents = document.querySelectorAll(".tab-content");
+            tabContents.forEach(tab => tab.classList.remove("active"));
+
+            let tabButtons = document.querySelectorAll(".tab-button");
+            tabButtons.forEach(button => button.classList.remove("active"));
+
+            document.getElementById(tabId).classList.add("active");
+            event.currentTarget.classList.add("active");
+        }
+        
+        function downloadGuide() {
+            const htmlContent = document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'CarcinoMeter_User_Guide.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+    </script>
+
+</body>
+</html>
