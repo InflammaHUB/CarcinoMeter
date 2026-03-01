@@ -7,16 +7,16 @@
 # =============================================================================
 # 1. IMPORTS & DEPENDENCIES
 # =============================================================================
+import os
+import sys
+os.environ['MPLBACKEND'] = 'Agg'
+import matplotlib
+matplotlib.use('Agg') 
+import matplotlib.pyplot as plt
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from ttkthemes import ThemedTk 
 from PIL import Image, ImageTk  
-import matplotlib
-# Force 'Agg' backend: CRITICAL for thread safety, prevents crashes when processing images in a secondary thread without a display environment.
-matplotlib.use('Agg') 
-import matplotlib.pyplot as plt
-import os
-import sys
 import cv2  
 import numpy as np
 import pandas as pd 
@@ -38,10 +38,6 @@ version = '1.0.0'
 # Helper functions for file I/O and system paths
 # =============================================================================
 def cv2_imread_unicode(filename, flags=cv2.IMREAD_COLOR):
-    """
-    Reads an image from a path containing unicode characters.
-    Standard cv2.imread fails with non-ASCII paths on Windows.
-    """
     try:
         n = np.fromfile(filename, dtype=np.uint8)
         return cv2.imdecode(n, flags)
@@ -50,9 +46,6 @@ def cv2_imread_unicode(filename, flags=cv2.IMREAD_COLOR):
         return None
 
 def cv2_imwrite_unicode(filename, img, params=None):
-    """
-    Writes an image to a path containing unicode characters.
-    """
     try:
         ext = os.path.splitext(filename)[1]
         result, buf = cv2.imencode(ext, img, params)
@@ -66,30 +59,18 @@ def cv2_imwrite_unicode(filename, img, params=None):
         return False
 
 def get_resource_path(relative_path):
-    """
-    Get absolute path to resource.
-    """
     try:
-        # Nuitka environment / Standard Python environment
         base_path = os.path.dirname(os.path.abspath(__file__))
     except NameError:
-        # Fallback if __file__ is undefined
         base_path = os.path.abspath(".")
-    
     return os.path.join(base_path, relative_path)
 
 def open_help_file():
-    """
-    Locates and opens the external HTML help file in the default browser.
-    """
     try:
-        # Check if the file is inside the temp dir
         internal_help_path = get_resource_path("CarcinoHelp.html")
-        # Check if the file is next to the script
         exe_dir = Path(sys.executable).parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
         external_help_path = exe_dir / "CarcinoHelp.html"
         
-        # Decide which one to use
         if external_help_path.exists():
             final_path = external_help_path
         elif os.path.exists(internal_help_path):
@@ -102,45 +83,34 @@ def open_help_file():
         webbrowser.open(f'file://{str(final_path)}')
     except Exception as e:
         print(f"Error opening help: {e}")
-        messagebox.showerror("Error", f"Could not open help:\n{e}")
 
 # =============================================================================
 # 4. LOGGING SYSTEM
 # Handles thread-safe logging
 # =============================================================================
 class QueueLogger(logging.Handler):
-    """
-    Custom logging handler that redirects log messages to a thread-safe queue.
-    The GUI then polls this queue to update the text widget.
-    """
     def __init__(self, text_widget, file_handle):
         super().__init__()
         self.text_widget = text_widget
         self.file_handle = file_handle
         self.log_queue = queue.Queue()
-        # Start polling the queue
         self.text_widget.after(100, self.process_queue)
 
     def emit(self, record):
-        """Standard logging hook."""
         msg = self.format(record)
         self.log_queue.put(msg)
         self.write_to_file(msg)
 
     def write(self, msg): 
-        """Redirects stdout/stderr print() calls."""
-        # Allow separators and non-empty messages
         if msg.strip() or "_" in msg: 
             self.log_queue.put(msg.rstrip())
             self.write_to_file(msg.rstrip())
     
     def flush(self): 
-        """Required for file compatibility."""
         if self.file_handle:
             self.file_handle.flush()
 
     def write_to_file(self, msg):
-        """Writes the message to the persistent log file."""
         if self.file_handle:
             try:
                 self.file_handle.write(f"{msg}\n")
@@ -149,10 +119,6 @@ class QueueLogger(logging.Handler):
                 pass
 
     def process_queue(self):
-        """
-        Polls the queue and updates the Tkinter widget.
-        Must run on the main thread.
-        """
         try:
             while not self.log_queue.empty():
                 msg = self.log_queue.get_nowait()
@@ -163,69 +129,34 @@ class QueueLogger(logging.Handler):
         except queue.Empty:
             pass
         finally:
-            # Schedule the next check
             self.text_widget.after(100, self.process_queue)
 
 # =============================================================================
 # 5. CORE IMAGE PROCESSING LOGIC
 # The main objective of the application: detects and measures organoids
 # =============================================================================
-
 def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_dir, save_output=True, out_color="color", draw_scale_bar=True, scale_bar_mm=1.0, save_clean_image=True, processing_mode="Automatic", analysis_mode="brightfield", log_callback=print):
-    """
-    Detects a organoid in the image, calculates morphology metrics, and generates visualizations.
-    
-    Args:
-        img_origin: The OpenCV image array.
-        file_origin: Filename of the image.
-        mm_per_pixel: Calibration factor (0.0 if pixels only).
-        output_base_dir: Directory to save results.
-        save_output: Toggle file saving.
-        out_color: 'color' or 'bw'/'grayscale'.
-        draw_scale_bar: Toggle scale bar.
-        scale_bar_mm: Size of the scale bar in mm.
-        save_clean_image: Toggle saving the _clean.png output.
-        processing_mode: 'Automatic' or 'Manual'.
-        analysis_mode: 'brightfield' (dark object) or 'fluorescence' (bright object).
-        log_callback: Function to handle print statements.
-    
-    Returns:
-        row_result: Dictionary with calculated metrics.
-        visual_img: The processed image with overlays.
-    """
     if save_output:
         log_callback("_" * 45) 
         log_callback(f"Processing: {file_origin}")
 
-    # --- Pre-processing ---
-    # Convert to grayscale for thresholding
     gray_sphe = cv2.cvtColor(img_origin, cv2.COLOR_BGR2GRAY)
-    # Apply Bilateral Filter to smooth noise while keeping edges sharp
     blur_sphe = cv2.bilateralFilter(gray_sphe, 9, 75, 75)
 
-    # --- Segmentation (Thresholding) ---
     if analysis_mode == "fluorescence":
-        # Standard threshold for bright objects on dark background
         _, thresh_sphe = cv2.threshold(blur_sphe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     else:
-        # Inverse threshold for dark objects on light background
         _, thresh_sphe = cv2.threshold(blur_sphe, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
 
-    # --- Morphology (Cleaning) ---
     kernel_sphe = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-    # Remove small noise
     opened_sphe = cv2.morphologyEx(thresh_sphe, cv2.MORPH_OPEN, kernel_sphe, iterations=1)
-    # Close small holes inside the object
     closed_sphe = cv2.morphologyEx(opened_sphe, cv2.MORPH_CLOSE, kernel_sphe, iterations=2)
 
-    # --- Contour Detection ---
     contours_sphe, _ = cv2.findContours(closed_sphe, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     
-    # Filter contours by area to ignore dust/debris
     min_area = 1000
     filtered_contours = [cnt for cnt in contours_sphe if cv2.contourArea(cnt) > min_area]
     
-    # Find the most central contour (assumed to be the organoid)
     h, w = gray_sphe.shape
     center = np.array([w // 2, h // 2])
     
@@ -234,20 +165,17 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
         filtered_contours.sort(key=lambda cnt: np.linalg.norm(np.mean(cnt, axis=0)[0] - center))
         sphe_found = filtered_contours[0]
 
-    # Initialize variables
     area_px, diam_px, perimeter_px, convex_hull_px, circularity, width_px, height_px, aspect_ratio = 0, 0, 0, 0, 0, 0, 0, 0
     visual_img = img_origin.copy()
     contour_img = img_origin.copy()
     clean_img = img_origin.copy()
     spheroid_bbox = None
 
-    # --- Measurements ---
     if sphe_found is not None:
         area_px = cv2.contourArea(sphe_found)
         diam_px = 2 * np.sqrt(area_px / np.pi)
         perimeter_px = cv2.arcLength(sphe_found, True)
         
-        # Rotated Bounding Rectangle (for precise Width/Height)
         rect = cv2.minAreaRect(sphe_found)
         box = cv2.boxPoints(rect)
         box = np.intp(box)
@@ -258,12 +186,10 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
         height_px = min(w_rect, h_rect)
         if width_px > 0: aspect_ratio = height_px / width_px
         
-        # Convex Hull (used for circularity)
         hull = cv2.convexHull(sphe_found)
         convex_hull_px = cv2.arcLength(hull, True)
         if convex_hull_px > 0: circularity = (4 * np.pi * area_px) / (convex_hull_px ** 2)
 
-        # --- Logging ---
         log_callback("Organoid detected:")
         if mm_per_pixel > 0:
             log_callback(f"   Area: {area_px * (mm_per_pixel**2):.2f} mm²")
@@ -279,16 +205,13 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
         log_callback(f"   Circularity (Hull-based): {circularity:.2f}")
         log_callback(f"   Aspect Ratio: {aspect_ratio:.2f}")
 
-        # --- Drawing Graphics ---
         for img in [visual_img, contour_img]:
-            cv2.drawContours(img, [sphe_found], -1, (255, 255, 0), 2) # Cyan (Perimeter) - Highlighted
-            cv2.drawContours(img, [box], 0, (50, 0, 150), 2) # Red (Bounding Box)
-            cv2.drawContours(img, [hull], -1, (128, 0, 128), 2) # Dark Purple (Convex Hull)
+            cv2.drawContours(img, [sphe_found], -1, (255, 255, 0), 2) 
+            cv2.drawContours(img, [box], 0, (50, 0, 150), 2) 
+            cv2.drawContours(img, [hull], -1, (128, 0, 128), 2) 
 
-        # --- Text Overlay (On image) ---
         font = cv2.FONT_HERSHEY_SIMPLEX
         if mm_per_pixel > 0:
-            # Prepare MM strings
             area_mm2 = area_px * (mm_per_pixel ** 2)
             diam_mm = diam_px * mm_per_pixel
             perimeter_mm = perimeter_px * mm_per_pixel
@@ -307,7 +230,6 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
                 f"Aspect Ratio: {aspect_ratio:.2f}"
             ]
         else:
-            # Prepare PX strings
             texts = [
                 f"Area: {area_px:.0f} px2",
                 f"Diameter: {diam_px:.0f} px",
@@ -319,7 +241,6 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
                 f"Aspect Ratio: {aspect_ratio:.2f}"
             ]
         
-        # Adjust positioning to keep text on screen
         tx = int(np.max(box[:, 0])) + 15
         ty = int(np.min(box[:, 1])) + 30
         if tx + 350 > w: tx = int(np.min(box[:, 0])) - 360
@@ -328,18 +249,16 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
 
         for i, text in enumerate(texts):
             y_pos = ty + (i * 30)
-            cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (255,255,255), 4) # Outline
-            cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (0,0,0), 2) # Text
+            cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (255,255,255), 4) 
+            cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (0,0,0), 2) 
     else:
         if save_output: log_callback("No organoid detected.")
 
-    # --- Scale Bar ---
     scale_drawn = False
     if draw_scale_bar and mm_per_pixel > 0 and scale_bar_mm > 0:
         bar_px = int(scale_bar_mm / mm_per_pixel)
         pad = 50
         
-        # Position near the organoid or bottom-right
         if spheroid_bbox is not None:
             bx = int(np.max(spheroid_bbox[:, 0]))
             by = int(np.max(spheroid_bbox[:, 1]))
@@ -348,7 +267,6 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
         else:
             x1, y1 = w - bar_px - pad, h - pad - 20
 
-        # Clamp to image bounds
         x1 = max(pad, min(x1, w - pad - bar_px))
         y1 = max(pad, min(y1, h - pad - 10))
         x2 = x1 + bar_px
@@ -365,13 +283,11 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
             cv2.putText(img, text_bar, (tx, ty), font, 0.6, (255,255,255), 2)
         scale_drawn = True
 
-    # --- Color Conversion for Output ---
     if out_color.lower() in ["bw", "grayscale", "greyscale"]:
         visual_img = cv2.cvtColor(visual_img, cv2.COLOR_BGR2GRAY)
         contour_img = cv2.cvtColor(contour_img, cv2.COLOR_BGR2GRAY)
         clean_img = cv2.cvtColor(clean_img, cv2.COLOR_BGR2GRAY)
 
-    # --- Data Aggregation ---
     row_result = {"Image": file_origin, "Processing_Mode": processing_mode, "Area_px": area_px}
     f = mm_per_pixel
     if f > 0: row_result["Area_mm2"] = area_px * (f**2)
@@ -394,11 +310,9 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
     row_result["Circularity"] = circularity
     row_result["Aspect_Ratio"] = aspect_ratio
 
-    # --- File Saving ---
     if save_output and output_base_dir:
         name_base = os.path.splitext(file_origin)[0]
         
-        # Detail Plot (Original + Threshold + Contour)
         fig, axs = plt.subplots(1, 3, figsize=(12, 4))
         axs[0].imshow(cv2.cvtColor(img_origin, cv2.COLOR_BGR2RGB)); axs[0].set_title("Original"); axs[0].axis('off')
         axs[1].imshow(thresh_sphe, cmap='gray'); axs[1].set_title("Threshold"); axs[1].axis('off')
@@ -421,9 +335,7 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
 
 # =============================================================================
 # 6. CALIBRATION WINDOW
-# Popup window for calculating the conversion factor from an image
 # =============================================================================
-
 class CalibrationWindow(tk.Toplevel):
     def __init__(self, parent, app_instance):
         super().__init__(parent)
@@ -432,7 +344,6 @@ class CalibrationWindow(tk.Toplevel):
         self.app_instance = app_instance
         self.scale = 1.0
         
-        # UI Elements
         self.canvas = tk.Canvas(self, bg="#333", cursor="cross")
         self.canvas.pack(fill=tk.BOTH, expand=True)
         
@@ -444,7 +355,6 @@ class CalibrationWindow(tk.Toplevel):
         self.lbl_info = ttk.Label(btn_frame, text="Click & Drag to draw a 1mm line.")
         self.lbl_info.pack(side=tk.LEFT, padx=20)
 
-        # Mouse bindings
         self.canvas.bind("<Button-1>", self.on_down)
         self.canvas.bind("<B1-Motion>", self.on_drag)
         self.canvas.bind("<ButtonRelease-1>", self.on_up)
@@ -462,13 +372,13 @@ class CalibrationWindow(tk.Toplevel):
     def display(self):
         if self.img_data is None: return
         h, w = self.img_data.shape[:2]
-        # Fit image to canvas
         cw, ch = 880, 600
         scale = min(cw/w, ch/h)
         nw, nh = int(w*scale), int(h*scale)
         self.scale = scale
         img_r = cv2.resize(self.img_data, (nw, nh))
-        self.tk_img = ImageTk.PhotoImage(Image.fromarray(cv2.cvtColor(img_r, cv2.COLOR_BGR2RGB)))
+        
+        self.tk_img = ImageTk.PhotoImage(Image.fromarray(cv2.cvtColor(img_r, cv2.COLOR_BGR2RGB)), master=self)
         self.canvas.config(width=nw, height=nh)
         self.canvas.create_image(0,0, anchor=tk.NW, image=self.tk_img)
 
@@ -508,7 +418,6 @@ class CalibrationWindow(tk.Toplevel):
 
     def save_calibration_image(self, factor_str):
         if self.img_data is None or self.start is None or self.end is None: return
-        # Map canvas coords back to image coords
         p1 = (int(self.start[0] / self.scale), int(self.start[1] / self.scale))
         p2 = (int(self.end[0] / self.scale), int(self.end[1] / self.scale))
         
@@ -530,16 +439,13 @@ class CalibrationWindow(tk.Toplevel):
 
 # =============================================================================
 # 7. MAIN APPLICATION CLASS
-# Coordinates the GUI, state management, and processing threads
 # =============================================================================
-
 class CarcinoMeterApp:
     def __init__(self, root):
         self.root = root
         self.root.title(f"InflammaHUB: CarcinoMeter v{version}")
         self.root.geometry("1280x750")
 
-        # --- App Icon ---
         try:
             icon_path = get_resource_path("icon.ico")
             if os.path.exists(icon_path):
@@ -547,7 +453,6 @@ class CarcinoMeterApp:
         except Exception as e:
             print(f"Note: Could not load application window icon: {e}")
         
-        # --- State Variables ---
         self.var_factor = tk.StringVar(master=self.root, value="0.0")
         self.var_folder = tk.StringVar(master=self.root)
         self.var_ext = tk.StringVar(master=self.root)
@@ -566,7 +471,6 @@ class CarcinoMeterApp:
         self.processed_img_display = None
         self.log_handle = None
         
-        # Init sequence
         self.setup_file_logging()
         self.setup_ui()
         self.redirect_logging()
@@ -575,12 +479,10 @@ class CarcinoMeterApp:
         print("Setup settings to begin.")
 
     def get_safe_float(self, tk_var):
-        """Safely converts text input to float, handling commas."""
         try: return float(tk_var.get().replace(',', '.'))
         except ValueError: return 0.0
 
     def setup_file_logging(self):
-        """Creates the log directory and file with timestamp."""
         try:
             log_dir = Path.home() / "Documents" / "Carcinologs"
             os.makedirs(log_dir, exist_ok=True)
@@ -609,34 +511,28 @@ class CarcinoMeterApp:
             print(f"Error creating log: {e}"); self.log_handle = None
 
     def setup_ui(self):
-        # === LEFT PANEL ===
         left = ttk.Frame(self.root, width=360, padding=10)
         left.pack(side=tk.LEFT, fill=tk.Y)
-        left.pack_propagate(False) # Fixed width
+        left.pack_propagate(False) 
 
-        # Header
         h_frame = ttk.Frame(left); h_frame.pack(fill=tk.X, pady=(0, 10))
         ttk.Label(h_frame, text="I N F L A M M A H U B", font=("Arial", 16, "bold"), foreground="#CC0000").pack(anchor=tk.CENTER)
         ttk.Label(h_frame, text="CarcinoMeter", font=("Arial", 24, "bold"), foreground="#333").pack(anchor=tk.CENTER, pady=5)
         ttk.Label(h_frame, text=f"Version {version}", font=("Arial", 9), foreground="gray").pack(anchor=tk.CENTER)
         ttk.Separator(left).pack(fill=tk.X, pady=5)
 
-        # Tools
         t_frame = ttk.Frame(left); t_frame.pack(fill=tk.X)
         for txt, cmd in [("Reset", self.reset_app), ("Help", open_help_file), ("Contact", self.contact_author)]:
             ttk.Button(t_frame, text=txt, command=cmd).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=1)
 
-        # Settings
         set_frame = ttk.LabelFrame(left, text="Settings", padding=10); set_frame.pack(fill=tk.X, pady=10)
 
-        # Factor
         fr = ttk.Frame(set_frame); fr.pack(fill=tk.X, pady=2)
         ttk.Label(fr, text="Conversion Factor:").pack(side=tk.LEFT)
         self.entry_factor = ttk.Entry(fr, textvariable=self.var_factor, width=15)
         self.entry_factor.pack(side=tk.RIGHT)
         ttk.Button(set_frame, text="Generate Factor...", command=self.open_calibrator).pack(fill=tk.X, pady=2)
 
-        # Config Grid
         g_frame = ttk.Frame(set_frame); g_frame.pack(fill=tk.X, pady=5)
         g_frame.columnconfigure(1, weight=1)
         ttk.Label(g_frame, text="CSV Format:").grid(row=0, column=0, sticky="w", pady=2)
@@ -648,43 +544,36 @@ class CarcinoMeterApp:
         ttk.Label(g_frame, text="Output Color:").grid(row=3, column=0, sticky="w", pady=2)
         ttk.Combobox(g_frame, textvariable=self.var_color, values=["Color", "Grayscale"], width=12, state="readonly").grid(row=3, column=1, sticky="e")
 
-        # Scale Bar Checkbox
         sb_frame = ttk.Frame(set_frame); sb_frame.pack(fill=tk.X, pady=5)
         ttk.Checkbutton(sb_frame, text="Scale Bar", variable=self.var_scale_active, command=self.toggle_scale_entry).pack(side=tk.LEFT)
         self.entry_scale = ttk.Entry(sb_frame, textvariable=self.var_scale_len, width=5)
         self.entry_scale.pack(side=tk.RIGHT)
         ttk.Label(sb_frame, text="Size(mm):").pack(side=tk.RIGHT)
 
-        # Clean Images Checkbox
         clean_frame = ttk.Frame(set_frame); clean_frame.pack(fill=tk.X, pady=(0, 5))
         self.chk_clean = ttk.Checkbutton(clean_frame, text="Generate Clean Images", variable=self.var_clean_img)
         self.chk_clean.pack(side=tk.LEFT)
 
         ttk.Button(left, text="Load Folder...", command=self.load_folder, style="Accent.TButton").pack(fill=tk.X, pady=5)
 
-        # Log Panel
         log_frame = ttk.LabelFrame(left, text="Event Log", padding=5)
         log_frame.pack(side=tk.BOTTOM, fill=tk.BOTH, expand=True, pady=5)
         self.txt_log = tk.Text(log_frame, height=10, width=30, state=tk.DISABLED, font=("Courier New", 8))
         scr = ttk.Scrollbar(log_frame, command=self.txt_log.yview)
         self.txt_log.config(yscrollcommand=scr.set); self.txt_log.pack(side=tk.LEFT, fill=tk.BOTH, expand=True); scr.pack(side=tk.RIGHT, fill=tk.Y)
 
-        # === RIGHT PANEL ===
         self.right_panel = ttk.Frame(self.root, padding=20); self.right_panel.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True)
         
-        # Create frames for different states
         self.f_menu = ttk.Frame(self.right_panel)
         self.f_auto = ttk.Frame(self.right_panel)
         self.f_manual = ttk.Frame(self.right_panel)
         
-        # -- Menu UI --
-        self.f_menu.place(relx=0.5, rely=0.5, anchor=tk.CENTER) # Center explicitly
+        self.f_menu.place(relx=0.5, rely=0.5, anchor=tk.CENTER) 
         ttk.Label(self.f_menu, text="Processing Menu", font=("Arial", 18)).pack(pady=20)
         ttk.Button(self.f_menu, text="Automatic Batch Analysis", command=self.show_auto, width=30).pack(pady=10)
         ttk.Button(self.f_menu, text="Manual Processing", command=self.show_manual, width=30).pack(pady=10)
         self.lbl_status = ttk.Label(self.f_menu, text="Please load a folder first.", font=("Arial", 10, "italic")); self.lbl_status.pack(pady=20)
 
-        # -- Auto UI --
         self.f_auto_center = ttk.Frame(self.f_auto); self.f_auto_center.place(relx=0.5, rely=0.5, anchor=tk.CENTER)
         ttk.Label(self.f_auto_center, text="Automatic Batch", font=("Arial", 14)).pack(pady=20)
         self.prog = ttk.Progressbar(self.f_auto_center, length=400, mode='determinate'); self.prog.pack(pady=20)
@@ -692,7 +581,6 @@ class CarcinoMeterApp:
         ttk.Button(self.f_auto_center, text="Start", command=self.run_auto, style="Accent.TButton").pack(pady=20)
         ttk.Button(self.f_auto_center, text="Back", command=self.show_menu).pack()
 
-        # -- Manual UI --
         m_top = ttk.Frame(self.f_manual); m_top.pack(fill=tk.X)
         ttk.Label(m_top, text="Search Image:").pack(side=tk.LEFT)
         self.combo_img = ttk.Combobox(m_top, width=40)
@@ -726,21 +614,23 @@ class CarcinoMeterApp:
         h = QueueLogger(self.txt_log, self.log_handle)
         sys.stdout = h; sys.stderr = h
 
-    # UI Switching Logic
     def show_menu(self): 
         self.f_auto.pack_forget()
         self.f_manual.pack_forget()
-        # Use place() to re-center the menu
         self.f_menu.place(relx=0.5, rely=0.5, anchor=tk.CENTER)
         
     def show_auto(self):
-        if not self.img_list: return messagebox.showerror("Error", "Load images.")
+        if not self.img_list: 
+            messagebox.showerror("Error", "Load images.")
+            return
         self.f_menu.place_forget()
         self.f_auto.pack(fill=tk.BOTH, expand=True)
         self.lbl_prog.config(text=f"Ready ({len(self.img_list)} images)")
         
     def show_manual(self):
-        if not self.img_list: return messagebox.showerror("Error", "Load images.")
+        if not self.img_list: 
+            messagebox.showerror("Error", "Load images.")
+            return
         self.f_menu.place_forget()
         self.f_manual.pack(fill=tk.BOTH, expand=True)
         all_names = [p.name for p in self.img_list]
@@ -748,10 +638,9 @@ class CarcinoMeterApp:
         self.filtered_img_list = all_names
         if self.img_list: self.combo_img.current(0); self.on_manual_sel()
 
-    # === APP LOGIC ===
     def set_factor(self, v): self.var_factor.set(f"{v:.8f}"); print(f"User generated factor: {v:.8f}")
     def open_calibrator(self): CalibrationWindow(self.root, self)
-    def contact_author(self): webbrowser.open("mailto:beacarvalho@biof.ufrj.br")
+    def contact_author(self): webbrowser.open("mailto:labinflamacao@biof.ufrj.br?bcc=beacarvalho@biof.ufrj.br&subject=[CarcinoMeter]")
     def reset_app(self):
         if messagebox.askyesno("Reset", "Reset all?"):
             self.var_factor.set("0.0"); self.var_folder.set(""); self.var_ext.set(""); self.img_list = []
@@ -771,7 +660,9 @@ class CarcinoMeterApp:
         print(f"User selected extension: {e}")
         
         self.img_list = sorted(list(Path(d).glob(f"*.{e}")))
-        if not self.img_list: return messagebox.showerror("Error", "No images.")
+        if not self.img_list: 
+            messagebox.showerror("Error", "No images.")
+            return
         print(f"Loaded {len(self.img_list)} images.")
         self.lbl_status.config(text=f"Loaded {len(self.img_list)} images.")
 
@@ -805,7 +696,8 @@ class CarcinoMeterApp:
         scale = min(lw/w, lh/h)
         nw, nh = int(w*scale), int(h*scale)
         i = cv2.resize(img, (nw, nh))
-        t = ImageTk.PhotoImage(Image.fromarray(cv2.cvtColor(i, cv2.COLOR_BGR2RGB)))
+        
+        t = ImageTk.PhotoImage(Image.fromarray(cv2.cvtColor(i, cv2.COLOR_BGR2RGB)), master=self.root)
         self.lbl_img.config(image=t, text=""); self.lbl_img.image = t
 
     def resize_manual(self, e): 
@@ -815,7 +707,6 @@ class CarcinoMeterApp:
         if self.processed_img_display is None: return
         
         print(f"Manual processing started for {self.current_manual_path.name}")
-        print(f"Settings: Brightness={self.sl_bri.get()}, Contrast={self.sl_con.get()}")
         
         f = Path(self.var_folder.get())
         out = f / f"{f.name}_CarcinoMeter"
@@ -835,7 +726,6 @@ class CarcinoMeterApp:
         print("Manual result saved.")
 
     def run_auto(self): 
-        # Extract all GUI variables in the Main Thread before starting the background thread.
         settings = {
             'folder': self.var_folder.get(),
             'mode': self.var_mode.get(),
@@ -847,17 +737,14 @@ class CarcinoMeterApp:
             'csv_format': self.var_csv.get()
         }
         
-        # Reset progress bar before starting
         self.prog['maximum'] = len(self.img_list)
         self.prog['value'] = 0
         self.lbl_prog.config(text=f"0/{len(self.img_list)}")
 
-        # Pass the extracted settings to the thread
         threading.Thread(target=self._thread_auto, args=(settings,), daemon=True).start()
     
     def _thread_auto(self, settings):
         print(f"Automatic batch started for folder: {settings['folder']}")
-        print(f"Settings: Mode={settings['mode']}, Color={settings['color']}, Factor={settings['factor']}")
         
         f = Path(settings['folder'])
         out = f / f"{f.name}_CarcinoMeter"
@@ -878,14 +765,12 @@ class CarcinoMeterApp:
             )
             rows.append(r)
             
-            # Update GUI elements using .after() from the background thread
             self.root.after(0, self._update_prog_gui, i+1)
             
         self.save_csv(rows, out, "Auto", csv_format=settings['csv_format'], folder_name=settings['folder'])
         self.root.after(0, lambda: messagebox.showinfo("Done", "Batch complete."))
 
     def _update_prog_gui(self, val):
-        """Helper to safely update the progress bar from the main thread"""
         self.prog['value'] = val
         self.lbl_prog.config(text=f"{val}/{len(self.img_list)}")
 
@@ -897,9 +782,7 @@ class CarcinoMeterApp:
         
         if path.exists():
             try:
-                # Try reading with current separator
                 old = pd.read_csv(path, sep=sep, decimal=dec)
-                # Fallback check for wrong separator
                 if 'Image' not in old.columns:
                     alt_sep = "," if sep == ";" else ";"
                     old = pd.read_csv(path, sep=alt_sep, decimal=dec)
@@ -921,27 +804,19 @@ class CarcinoMeterApp:
         c_valid = [c for c in cols if c in final.columns]
         final = final[c_valid]
         
-        # Safe saving block that checks if the file is locked
         try:
             final.to_csv(path, index=False, sep=sep, decimal=dec, encoding='utf-8')
             print(f"CSV Saved: {name}")
         except PermissionError:
-            print(f"_" * 45)
-            print(f"*** ERROR: FILE ACCESS DENIED ***")
-            print(f"Could not save results to {name}.")
-            print(f"Please close the document and try processing again.")
-            print(f"_" * 45)
-            self.root.after(0, lambda: messagebox.showerror("File Access Error", f"Could not save data to {name}.\n\nPlease ensure the CSV file is NOT open in Excel or another program, then try again."))
+            self.root.after(0, lambda: messagebox.showerror("File Access Error", f"Could not save data to {name}.\n\nPlease ensure the CSV file is NOT open in Excel."))
         except Exception as e:
             print(f"*** ERROR saving CSV: {e} ***")
 
 if __name__ == "__main__":
     try:
-        # Instantiate explicitly to prevent the creation of a hidden/ghost background window
         from ttkthemes import ThemedTk
         root = ThemedTk(theme="arc")
     except Exception as e:
-        import tkinter as tk
         root = tk.Tk()
         print(f"Fallback to standard Tk: {e}")
         
@@ -951,5 +826,4 @@ if __name__ == "__main__":
         app = CarcinoMeterApp(root)
         root.mainloop()
     except Exception as e:
-        import tkinter.messagebox
-        tkinter.messagebox.showerror("Critical Error", f"{e}")
+        print(f"Critical Error: {e}")
