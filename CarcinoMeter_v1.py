@@ -1,22 +1,22 @@
 # =============================================================================
 # INFLAMMAHUB: CarcinoMeter (v1.0)
 # Author: Beatriz Carvalho <beacarvalho@biof.ufrj.br>
-# Description: Advanced image analysis tool for organoids quantification.
+# Description: Advanced image analysis tool for organoids and spheroids quantification.
 # =============================================================================
 
 # =============================================================================
 # 1. IMPORTS & DEPENDENCIES
 # =============================================================================
-import os
-import sys
-os.environ['MPLBACKEND'] = 'Agg'
-import matplotlib
-matplotlib.use('Agg') 
-import matplotlib.pyplot as plt
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from ttkthemes import ThemedTk 
 from PIL import Image, ImageTk  
+import matplotlib
+# Force 'Agg' backend: This is CRITICAL for thread safety.
+matplotlib.use('Agg') 
+import matplotlib.pyplot as plt
+import os
+import sys
 import cv2  
 import numpy as np
 import pandas as pd 
@@ -133,12 +133,12 @@ class QueueLogger(logging.Handler):
 
 # =============================================================================
 # 5. CORE IMAGE PROCESSING LOGIC
-# The main objective of the application: detects and measures organoids
+# The main objective of the application: detects and measures spheroids
 # =============================================================================
-def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_dir, save_output=True, out_color="color", draw_scale_bar=True, scale_bar_mm=1.0, save_clean_image=True, processing_mode="Automatic", analysis_mode="brightfield", log_callback=print):
+def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_dir, save_output=True, out_color="color", draw_scale_bar=True, scale_bar_mm=1.0, save_clean_image=True, processing_mode="Automatic", analysis_mode="brightfield"):
     if save_output:
-        log_callback("_" * 45) 
-        log_callback(f"Processing: {file_origin}")
+        print("_" * 45) 
+        print(f"Processing: {file_origin}")
 
     gray_sphe = cv2.cvtColor(img_origin, cv2.COLOR_BGR2GRAY)
     blur_sphe = cv2.bilateralFilter(gray_sphe, 9, 75, 75)
@@ -190,20 +190,20 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
         convex_hull_px = cv2.arcLength(hull, True)
         if convex_hull_px > 0: circularity = (4 * np.pi * area_px) / (convex_hull_px ** 2)
 
-        log_callback("Organoid detected:")
+        print("Organoid detected:")
         if mm_per_pixel > 0:
-            log_callback(f"   Area: {area_px * (mm_per_pixel**2):.2f} mm²")
-            log_callback(f"   Diameter: {diam_px * mm_per_pixel:.2f} mm")
-            log_callback(f"   Perimeter (Real | Hull): {perimeter_px * mm_per_pixel:.2f} | {convex_hull_px * mm_per_pixel:.2f} mm")
-            log_callback(f"   Height (min) | Width (max) : {height_px * mm_per_pixel:.2f} | {width_px * mm_per_pixel:.2f} mm")
+            print(f"   Area: {area_px * (mm_per_pixel**2):.2f} mm²")
+            print(f"   Diameter: {diam_px * mm_per_pixel:.2f} mm")
+            print(f"   Perimeter (Real | Hull): {perimeter_px * mm_per_pixel:.2f} | {convex_hull_px * mm_per_pixel:.2f} mm")
+            print(f"   Height (min) | Width (max) : {height_px * mm_per_pixel:.2f} | {width_px * mm_per_pixel:.2f} mm")
         else:
-            log_callback(f"   Area: {area_px:.0f} px²")
-            log_callback(f"   Diameter: {diam_px:.2f} px")
-            log_callback(f"   Perimeter (Real | Hull): {perimeter_px:.2f} | {convex_hull_px:.2f} px")
-            log_callback(f"   Height (min) | Width (max) : {height_px:.2f} | {width_px:.2f} px")
+            print(f"   Area: {area_px:.0f} px²")
+            print(f"   Diameter: {diam_px:.2f} px")
+            print(f"   Perimeter (Real | Hull): {perimeter_px:.2f} | {convex_hull_px:.2f} px")
+            print(f"   Height (min) | Width (max) : {height_px:.2f} | {width_px:.2f} px")
             
-        log_callback(f"   Circularity (Hull-based): {circularity:.2f}")
-        log_callback(f"   Aspect Ratio: {aspect_ratio:.2f}")
+        print(f"   Circularity (Hull-based): {circularity:.2f}")
+        print(f"   Aspect Ratio: {aspect_ratio:.2f}")
 
         for img in [visual_img, contour_img]:
             cv2.drawContours(img, [sphe_found], -1, (255, 255, 0), 2) 
@@ -249,10 +249,10 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
 
         for i, text in enumerate(texts):
             y_pos = ty + (i * 30)
-            cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (255,255,255), 4) 
-            cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (0,0,0), 2) 
+            cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (169,169,169), 4) 
+            cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (0,0,0), 3) 
     else:
-        if save_output: log_callback("No organoid detected.")
+        if save_output: print("No organoid detected.")
 
     scale_drawn = False
     if draw_scale_bar and mm_per_pixel > 0 and scale_bar_mm > 0:
@@ -277,10 +277,10 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
         ty = y1 + th + 5
 
         for img in [visual_img, clean_img]:
-            cv2.line(img, (x1, y1), (x2, y1), (0,0,0), 4)
-            cv2.line(img, (x1, y1), (x2, y1), (255,255,255), 2)
-            cv2.putText(img, text_bar, (tx, ty), font, 0.6, (0,0,0), 4)
-            cv2.putText(img, text_bar, (tx, ty), font, 0.6, (255,255,255), 2)
+            cv2.line(img, (x1, y1), (x2, y1), (169,169,169), 4)
+            cv2.line(img, (x1, y1), (x2, y1), (0,0,0), 3)
+            cv2.putText(img, text_bar, (tx, ty), font, 0.6, (169,169,169), 4)
+            cv2.putText(img, text_bar, (tx, ty), font, 0.6, (0,0,0), 3)
         scale_drawn = True
 
     if out_color.lower() in ["bw", "grayscale", "greyscale"]:
@@ -428,7 +428,7 @@ class CalibrationWindow(tk.Toplevel):
         
         font = cv2.FONT_HERSHEY_SIMPLEX
         def draw_txt(img, txt, pos):
-            cv2.putText(img, txt, pos, font, 1.5, (255, 255, 255), 6)
+            cv2.putText(img, txt, pos, font, 1.5, (0, 0, 0), 6)
             cv2.putText(img, txt, pos, font, 1.5, (0, 0, 255), 3)
         draw_txt(cali_out, f"1mm = {line_px:.2f} px", (20, 50))
         draw_txt(cali_out, f"Factor = {factor_str} mm/px", (20, 110))
@@ -719,7 +719,7 @@ class CarcinoMeterApp:
             save_output=True, out_color=self.var_color.get().lower(), 
             draw_scale_bar=self.var_scale_active.get(), scale_bar_mm=s_bar,
             save_clean_image=self.var_clean_img.get(),
-            processing_mode="Manual", analysis_mode=self.var_mode.get().lower(), log_callback=print
+            processing_mode="Manual", analysis_mode=self.var_mode.get().lower()
         )
         self.display_img(v_img)
         self.save_csv([row], out, "Manual", csv_format=self.var_csv.get(), folder_name=str(f))
@@ -761,7 +761,7 @@ class CarcinoMeterApp:
                 out_color=settings['color'].lower(),
                 draw_scale_bar=settings['scale_active'], scale_bar_mm=s_bar,
                 save_clean_image=settings['clean_img'],
-                analysis_mode=settings['mode'].lower(), log_callback=print
+                analysis_mode=settings['mode'].lower()
             )
             rows.append(r)
             
@@ -808,22 +808,32 @@ class CarcinoMeterApp:
             final.to_csv(path, index=False, sep=sep, decimal=dec, encoding='utf-8')
             print(f"CSV Saved: {name}")
         except PermissionError:
+            print(f"ERROR saving CSV: Could not save data to {name}.\nPlease ensure the CSV file is NOT open in Excel.\n")
             self.root.after(0, lambda: messagebox.showerror("File Access Error", f"Could not save data to {name}.\n\nPlease ensure the CSV file is NOT open in Excel."))
         except Exception as e:
             print(f"*** ERROR saving CSV: {e} ***")
 
 if __name__ == "__main__":
+    root = tk.Tk()
+    root.withdraw() 
+
     try:
-        from ttkthemes import ThemedTk
-        root = ThemedTk(theme="arc")
+        from PIL import Image, ImageTk
+        icon_path = get_resource_path("icon.ico")
+        if os.path.exists(icon_path):
+            icon_img = Image.open(icon_path)
+            global_icon = ImageTk.PhotoImage(icon_img)
+            root.iconphoto(True, global_icon)
     except Exception as e:
-        root = tk.Tk()
-        print(f"Fallback to standard Tk: {e}")
-        
+        print(f"Global icon error: {e}")
+
     try:
-        style = ttk.Style(root)
-        style.configure("Accent.TButton", font=("Helvetica", 10, "bold"))
+        from ttkthemes import ThemedStyle
+        style = ThemedStyle(root)
+        style.set_theme("arc")
         app = CarcinoMeterApp(root)
+        root.after(100, root.deiconify)
         root.mainloop()
+
     except Exception as e:
-        print(f"Critical Error: {e}")
+        print(f"A critical error occurred: {e}")

@@ -180,7 +180,7 @@
 
         <header class="mb-10">
             <h1 class="text-3xl font-bold text-slate-900">InflammaHUB: <span class="text-red-600">CarcinoMeter</span></h1>
-            <p class="text-xl text-slate-600 mt-2">A User Guide for Organoid Quantification</p>
+            <p class="text-xl text-slate-600 mt-2">A User Guide for Organoids and Spheroids Quantification</p>
         </header>
         
         <div class="mb-6 border-b border-gray-300">
@@ -200,7 +200,7 @@
                 <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">1. Introduction: What is CarcinoMeter?</h2>
                 <div class="space-y-4 text-base md:text-lg leading-relaxed">
                     <p>Welcome to CarcinoMeter, a tool from InflammaHUB.</p>
-                    <p>CarcinoMeter is a research tool designed for scientists to easily and automatically quantify organoids (or spheroids) images from microscopy. Its entire purpose is to replace subjective, manual measurements with <strong class="font-semibold">objective, fast, and reproducible data</strong>.</p>
+                    <p>CarcinoMeter is a research tool designed for scientists to easily and automatically quantify spheroids (or organoids) images from microscopy. Its entire purpose is to replace subjective, manual measurements with <strong class="font-semibold">objective, fast, and reproducible data</strong>.</p>
                     <p>It analyzes your images and extracts the most important metrics, like Area, Diameter, Circularity, and more, into a single <code>.csv</code> file ready for your analysis. This guide will walk you through how to get the best results from the program.</p>
                 </div>
 
@@ -223,26 +223,26 @@
                     
                     <ul class="list-disc list-outside space-y-4 pl-5 text-base md:text-lg">
                         <li>
-                            <strong class="font-semibold text-slate-900">Critical Focus:</strong> This is the most important rule. The <strong class="font-semibold">edge</strong> of your organoid <em>must</em> be in sharp focus. An out-of-focus or "blurry" edge is the #1 reason for automatic failure.
+                            <strong class="font-semibold text-slate-900">Critical Focus:</strong> This is the most important rule. The <strong class="font-semibold">edge</strong> of your spheroid <em>must</em> be in sharp focus. An out-of-focus or "blurry" edge is the #1 reason for automatic failure.
                         </li>
                         <li>
-                            <strong class="font-semibold text-slate-900">Good Contrast:</strong> The program needs to clearly see the difference between your organoid and the background.
+                            <strong class="font-semibold text-slate-900">Good Contrast:</strong> The program needs to clearly see the difference between your spheroid and the background.
                             <ul class="list-square list-outside pl-6 mt-2 space-y-2 text-base">
-                                <li><strong>Brightfield:</strong> Aim for a bright, clean background and a clearly defined, darker organoid.</li>
-                                <li><strong>Fluorescence:</strong> Aim for a bright, glowing organoid and a background that is as close to pure black as possible.</li>
+                                <li><strong>Brightfield:</strong> Aim for a bright, clean background and a clearly defined, darker spheroid.</li>
+                                <li><strong>Fluorescence:</strong> Aim for a bright, glowing spheroid and a background that is as close to pure black as possible.</li>
                             </ul>
                         </li>
                         <li>
                             <strong class="font-semibold text-slate-900">Even Illumination:</strong> An uneven background will confuse the program. Avoid "vignetting" (dark corners) or "banding" (faint stripes). The background should be uniform.
                         </li>
                         <li>
-                            <strong class="font-semibold text-slate-900">Proper Framing:</strong> Center your organoid in the image. Do not let any part of the organoid touch the edges of the picture frame.
+                            <strong class="font-semibold text-slate-900">Proper Framing:</strong> Center your spheroid in the image. Do not let any part of the spheroid touch the edges of the picture frame.
                         </li>
                         <li>
                             <strong class="font-semibold text-slate-900">Calibration Photo (Essential):</strong> To get measurements in millimeters (mm), you <em>must</em> have a calibration photo.
                             <ul class="list-square list-outside pl-6 mt-2 space-y-2 text-base">
                                 <li>Take a separate picture of a <strong class="font-semibold">1mm stage micrometer</strong> (a microscope ruler).</li>
-                                <li>You <strong class="text-red-600">must</strong> use the <strong class="font-semibold">exact same objective lens, camera, and zoom settings</strong> that you used to take your organoid photos.</li>
+                                <li>You <strong class="text-red-600">must</strong> use the <strong class="font-semibold">exact same objective lens, camera, and zoom settings</strong> that you used to take your spheroid photos.</li>
                             </ul>
                         </li>
                     </ul>
@@ -271,8 +271,8 @@
                             <li>
                                 <strong>Analysis Mode:</strong> Choose the microscopy method used to acquire your images.
                                 <ul class="list-square list-outside pl-6 mt-2 space-y-1 text-base">
-                                    <li><code>Brightfield</code>: (Default) For standard light microscopy (dark organoid on a light background).</li>
-                                    <li><code>Fluorescence</code>: For fluorescence microscopy (bright organoid on a dark background).</li>
+                                    <li><code>Brightfield</code>: (Default) For standard light microscopy (dark spheroid on a light background).</li>
+                                    <li><code>Fluorescence</code>: For fluorescence microscopy (bright spheroid on a dark background).</li>
                                 </ul>
                             </li>
                             <li><strong>Output Color:</strong> Choose if the visual output files should be generated in <code>Color</code> or <code>Grayscale</code> (ideal for printing).</li>
@@ -300,7 +300,7 @@
                                     <strong class="font-semibold">Pro-Tip:</strong> Run Automatic Processing first! You can quickly evaluate the image quality by checking the generated <code>_detail.png</code> files, then use Manual Mode only on the specific images that failed.
                                 </p>
                             </li>
-                            <li><strong>Manual Processing:</strong> Analyzes images <em>one by one</em>. It lets you select an image from a dropdown, adjust <strong>Brightness and Contrast</strong> sliders to isolate the organoid, preview the result, and click <strong>Measure</strong> to process and save it. Perfect for difficult or low-contrast images.</li>
+                            <li><strong>Manual Processing:</strong> Analyzes images <em>one by one</em>. It lets you select an image from a dropdown, adjust <strong>Brightness and Contrast</strong> sliders to isolate the spheroid, preview the result, and click <strong>Measure</strong> to process and save it. Perfect for difficult or low-contrast images.</li>
                         </ul>
                     </div>
 
@@ -328,19 +328,19 @@
                                 <strong class="font-semibold text-slate-900">Processing_Mode:</strong> <code>Automatic</code> or <code>Manual</code> (how the data was generated).
                             </div>
                             <div>
-                                <strong class="font-semibold text-slate-900">Area (px/mm2):</strong> The total surface area of the organoid.
+                                <strong class="font-semibold text-slate-900">Area (px/mm2):</strong> The total surface area of the spheroid.
                                 <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>cv2.contourArea()</code></span>
                             </div>
                             <div>
-                                <strong class="font-semibold text-slate-900">Diameter (px/mm):</strong> The diameter of a <em>perfect circle</em> that would have the <em>same area</em> as your organoid.
+                                <strong class="font-semibold text-slate-900">Diameter (px/mm):</strong> The diameter of a <em>perfect circle</em> that would have the <em>same area</em> as your spheroid.
                                 <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>2 * sqrt(Area / pi)</code></span>
                             </div>
                             <div>
-                                <strong class="font-semibold text-slate-900">Perimeter (px/mm):</strong> The <em>real, jagged</em> length of the organoid's boundary, pixel by pixel.
+                                <strong class="font-semibold text-slate-900">Perimeter (px/mm):</strong> The <em>real, jagged</em> length of the spheroid's boundary, pixel by pixel.
                                 <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>cv2.arcLength(contour, True)</code></span>
                             </div>
                             <div>
-                                <strong class="font-semibold text-slate-900">Convex_Hull (px/mm):</strong> The length of the <em>smooth, "elastic band"</em> perimeter stretched around the outside of the organoid.
+                                <strong class="font-semibold text-slate-900">Convex_Hull (px/mm):</strong> The length of the <em>smooth, "elastic band"</em> perimeter stretched around the outside of the spheroid.
                                 <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>cv2.arcLength(cv2.convexHull(contour), True)</code></span>
                             </div>
                             <div>
@@ -348,7 +348,7 @@
                                 <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>min(w, h)</code> from <code>cv2.boundingRect()</code></span>
                             </div>
                             <div>
-                                <strong class="font-semibold text-slate-900">Width (max) (px/mm):</strong> The <em>longest</em> side of the bounding box that fits around the organoid.
+                                <strong class="font-semibold text-slate-900">Width (max) (px/mm):</strong> The <em>longest</em> side of the bounding box that fits around the spheroid.
                                 <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> <code>max(w, h)</code> from <code>cv2.boundingRect()</code></span>
                             </div>
                             <div>
@@ -363,14 +363,14 @@
 
                         <div class="bg-sky-100 border-l-4 border-sky-500 text-sky-800 p-4 mt-6" role="alert">
                             <p class="font-bold">Scientific Context: Why are Circularity and Aspect Ratio important?</p>
-                            <p class="mt-2">Organoid <code>Diameter</code> is often used as a predictor for a hypoxic core. However, this prediction is only valid if the organoid is sufficiently <strong>round</strong>. <code>Circularity</code> and <code>Aspect_Ratio</code> are provided to validate this assumption. Values close to 1.0 indicate a round, proportional spheroid, making your <code>Diameter</code> measurement a reliable metric for this kind of analysis.</p>
+                            <p class="mt-2">Spheroid <code>Diameter</code> is often used as a predictor for a hypoxic core. However, this prediction is only valid if the spheroid is sufficiently <strong>round</strong>. <code>Circularity</code> and <code>Aspect_Ratio</code> are provided to validate this assumption. Values close to 1.0 indicate a round, proportional spheroid, making your <code>Diameter</code> measurement a reliable metric for this kind of analysis.</p>
                         </div>
                     </div>
                 </div>
 
                 <div class="mb-8">
                     <h3 class="text-xl font-bold mb-3">The Image Files</h3>
-                    <p class="mb-6">For each organoid (e.g., <code>organoid_01.png</code>), you will get:</p>
+                    <p class="mb-6">For each spheroid (e.g., <code>spheroid_01.png</code>), you will get:</p>
 
                     <div class="space-y-4">s
                         <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
@@ -383,7 +383,7 @@
                             <p class="mt-2">This is your 3-panel diagnostic plot, used to validate the analysis.</p>
                             <ul class="list-disc list-outside pl-5 mt-3 space-y-2">
                                 <li><strong>Original:</strong> Your source image.</li>
-                                <li><strong>Threshold:</strong> <span class="bg-yellow-100 text-yellow-800 font-semibold p-1 rounded">This is the most important image for troubleshooting!</span> This is the black-and-white "mask" the computer used. The organoid <em>must</em> be a single, solid white shape. If it's fragmented, the analysis will be wrong.</li>
+                                <li><strong>Threshold:</strong> <span class="bg-yellow-100 text-yellow-800 font-semibold p-1 rounded">This is the most important image for troubleshooting!</span> This is the black-and-white "mask" the computer used. The spheroid <em>must</em> be a single, solid white shape. If it's fragmented, the analysis will be wrong.</li>
                                 <li><strong>Validation:</strong> A clean view of just the contour lines, with no text.</li>
                             </ul>
                         </div>
