@@ -73,19 +73,40 @@ For images with poor contrast or extensive debris where automatic batch processi
 
 ## **💻 Installation & Usage**
 
-### **Option A: Ready-to-Use Executable**
+### **Option A: Direct Downloads (Recommended)**
+You **do not need to install Python** or any dependencies to use CarcinoMeter. We provide ready-to-use binaries for every major operating system.
 
-You do not need to install Python to use CarcinoMeter on Windows.
+[![Build Status](https://github.com/InflammaHUB/CarcinoMeter/actions/workflows/build.yml/badge.svg)](https://github.com/InflammaHUB/CarcinoMeter/actions)<br>
+**[🚀 Click here to download the latest version for your system](https://github.com/InflammaHUB/CarcinoMeter/releases/latest)**
 
-1. Go to the **Releases** page of the right side of this repository.  
-2. Download the latest `CarcinoMeter_vX.X.exe` file.  
-3. Double-click the downloaded .exe file to run the program immediately.
+| Operating System | Download File | Installation Note |
+| :--- | :--- | :--- |
+| **Windows** | `CarcinoMeter_Windows.exe` | Single executable. No install required. |
+| **macOS** | `CarcinoMeter_MacOS.zip` | Portable `.app` bundle. |
+| **Linux** | `CarcinoMeter_Linux.bin` | Binary for Ubuntu/Debian. |
 
-**Note:** As an independent scientific software, Windows Defender might show a "SmartScreen" warning. Click **"More info" \> "Run anyway"**.
+---
+
+#### **🖥️ Windows Instructions**
+1. Download `CarcinoMeter_Windows.exe`.
+2. Double-click to run.
+3. **Security Note:** Windows might show a "SmartScreen" warning. Click **More info** → **Run anyway**.
+
+#### **🍎 macOS Instructions**
+1. Download `CarcinoMeter_MacOS.zip` and extract it.
+2. **First Run:** To bypass security blocks, **Right-Click** the `CarcinoMeter_v1.app` and select **Open**. 
+3. Confirm by clicking **Open** again in the popup dialog.
+
+#### **🐧 Linux Instructions**
+1. Download `CarcinoMeter_Linux.bin`.
+2. Open your terminal and give it execution permissions:
+`chmod +x CarcinoMeter_Linux.bin`
+3. Run the application:
+`./CarcinoMeter_Linux.bin`<br>
+<br>
 
 ### **Option B: Run from Source**
-
-If you are using macOS/Linux or want to modify the code:
+If you want to modify the code or contribute to the project:
 
 1. Clone this repository:  
 <pre>
