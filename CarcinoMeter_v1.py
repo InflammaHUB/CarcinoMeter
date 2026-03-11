@@ -818,14 +818,11 @@ if __name__ == "__main__":
     root.withdraw() 
 
     try:
-        from PIL import Image, ImageTk
         icon_path = get_resource_path("icon.ico")
         if os.path.exists(icon_path):
-            icon_img = Image.open(icon_path)
-            global_icon = ImageTk.PhotoImage(icon_img)
-            root.iconphoto(True, global_icon)
+            root.iconbitmap(icon_path)
     except Exception as e:
-        print(f"Global icon error: {e}")
+        print(f"Icon error: {e}")
 
     try:
         from ttkthemes import ThemedStyle
