@@ -11,6 +11,7 @@ on:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -37,11 +38,12 @@ jobs:
     - name: Install Python Dependencies
       run: pip install -r requirements.txt nuitka
 
-    # COMPILE STEP
     - name: Compile Windows
       if: matrix.os == 'windows-latest'
-      run: python -m nuitka --standalone --onefile --enable-plugin=tk-inter --windows-console-mode=disable --windows-icon-from-ico=icon.ico --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --windows-company-name="InflammaHUB (IBCCF/UFRJ)" --windows-product-name="CarcinoMeter" CarcinoMeter_v1.py
-
+      run: |
+        python -m nuitka --standalone --onefile --enable-plugin=tk-inter --windows-console-mode=disable --windows-icon-from-ico=icon.ico --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --windows-company-name="InflammaHUB (IBCCF/UFRJ)" --windows-product-name="CarcinoMeter" --windows-file-version=1.0.0.0 --windows-product-version=1.0.0.0 CarcinoMeter_v1.py
+        mv CarcinoMeter_v1.exe CarcinoMeter_Windows.exe
+        
     - name: Compile Linux
       if: matrix.os == 'ubuntu-latest'
       run: |
