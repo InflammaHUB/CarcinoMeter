@@ -815,19 +815,19 @@ class CarcinoMeterApp:
 
 if __name__ == "__main__":
     root = tk.Tk()
-    root.withdraw() 
-
-    try:
-        icon_path = get_resource_path("icon.ico")
-        if os.path.exists(icon_path):
-            root.iconbitmap(icon_path)
-    except Exception as e:
-        print(f"Icon error: {e}")
-
+    root.withdraw()
+    style = None
+    
     try:
         from ttkthemes import ThemedStyle
         style = ThemedStyle(root)
         style.set_theme("arc")
+        style.configure("Accent.TButton", font=("Helvetica", 10, "bold"))
+
+    except Exception as e:
+        print(f"Theme 'arc' could not be loaded: {e}")
+
+    try:
         app = CarcinoMeterApp(root)
         root.after(100, root.deiconify)
         root.mainloop()
