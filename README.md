@@ -144,5 +144,5 @@ If you use CarcinoMeter in your research, please cite our paper:
 This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)** \- see the LICENSE file for details. It ensures that the software remains free and open-source for the scientific community.
 
 * **Developed by:** [Beatriz Carvalho](mailto:beacarvalho@biof.ufrj.br)
-* **Institution:** [Laboratório de Inflamação, IBCCF \- Universidade Federal do Rio de Janeiro (UFRJ)](https://www.instagram.com/inflamma_lab)  
+* **Institution:** [Laboratório de Inflamação, IBCCF \- Universidade Federal do Rio de Janeiro (UFRJ)](https://github.com/inflammalab)  
 * **Contact:** labinflamacao@biof.ufrj.br
