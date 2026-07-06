@@ -18,8 +18,8 @@ By eliminating inter-observer bias and reducing manual labor, CarcinoMeter provi
 
 * **🖥️ User-Friendly GUI:** No coding experience required. Operates through an intuitive Graphical User Interface.  
 * **⏱️ Automated Batch Processing:** Process entire folders of images in seconds.  
-* **🧫 Dual Mode Analysis:** Supports both **Brightfield** (dark objects on light backgrounds) and **Fluorescence** (bright objects on dark backgrounds) microscopy.  
-* **📏 Built-in Calibration Tool:** Easily calculate the mm/pixel conversion factor using a reference image (e.g., Neubauer chamber).  
+* **🧫 Dual Mode Analysis:** Supports both **Isolated Spheroids** (one per image) and **Spheroid Scanning** (multiple per image) microscopy.  
+* **📏 Built-in Calibration Tool:** Easily calculate the mm/pixel conversion factor using a reference image (e.g. Neubauer chamber).  
 * **📊 Standardized Exports:** Automatically aggregates all data into a clean, ready-to-analyze CSV file (supporting both USA and BRA decimal formats).
 <br>
 
@@ -35,7 +35,7 @@ This software is designed to be straightforward. Users can load folders, adjust 
 
 ### **2\. Built-in Calibration Tool**
 
-To ensure accurate real-world measurements, CarcinoMeter features a built-in calibration window. Users can load a reference image (like a 1mm micrometer or a Neubauer chamber) taken with the same microscope settings, draw a line over the known distance, and automatically generate the correct Conversion Factor.
+To ensure accurate real-world measurements, CarcinoMeter features a built-in calibration window. Users can load a reference image (like an image with a rule bar or a Neubauer chamber) taken with the same microscope settings, draw a line over the known distance, and automatically generate the correct Conversion Factor.
 
 <div align="center">
 <img src="assets/carcinometer_calibration_screenshot.png" alt="Calibration Tool" width="700">
@@ -51,6 +51,9 @@ For every image processed, CarcinoMeter generates a \_quantified.png output. Bel
 <p><em>Left: Detection of a highly circular spheroid. Right: Contour demarcation of an irregular organoid.</em></p>
 </div>
 
+CarcinoMeter can also handle multiple structures within the same image in Spheroid Scanning mode.
+colocar aqui a imagem de varios esferoides analisados ao mesmo tempo
+
 ### **4\. Processing Details**
 
 The software also exports a \_detail.png file, allowing researchers to inspect the exact thresholding mask and contour validation applied by the algorithm.
@@ -58,6 +61,7 @@ The software also exports a \_detail.png file, allowing researchers to inspect t
 <div align="center">
 <img src="assets/test_sample_2_detail.png" alt="Processing Details - Round" width="400">
 <img src="assets/test_sample_1_detail.png" alt="Processing Details - Irregular" width="400">
+colocar aqui o processamento de varias ao mesmo tempo
 </div>
 
 ### **5\. Manual Processing Mode**
