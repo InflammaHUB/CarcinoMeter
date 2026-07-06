@@ -10,14 +10,14 @@
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from ttkthemes import ThemedTk 
-from PIL import Image, ImageTk  
+from PIL import Image, ImageTk, PngImagePlugin  
 import matplotlib
 # Force 'Agg' backend: This is CRITICAL for thread safety.
 matplotlib.use('Agg') 
 import matplotlib.pyplot as plt
 import os
 import sys
-import cv2  
+import cv2
 import numpy as np
 import pandas as pd 
 import webbrowser
@@ -26,6 +26,8 @@ from pathlib import Path
 import threading
 import queue
 import logging
+import hashlib
+import getpass
 from datetime import datetime
 
 # =============================================================================
@@ -37,7 +39,47 @@ version = '1.0.0'
 # 3. UTILITY FUNCTIONS
 # Helper functions for file I/O and system paths
 # =============================================================================
+def generate_sha256_hash(data_string):
+    """
+    Generates a SHA-256 cryptographic hash from a given string payload.
+    Args:
+        data_string (str): The input string to be hashed.
+    Returns:
+        str: The hexadecimal representation of the computed hash.
+    """
+    return hashlib.sha256(data_string.encode('utf-8')).hexdigest()
+
+def inject_png_metadata(file_path, comment_text):
+    """
+    Injects custom cryptographic validation seals and metadata into a generated image file without altering its visual pixel payload.
+    Args:
+        file_path (str/Path): Path to the target PNG image.
+        comment_text (str): Custom description or metrics to embed inside the image metadata.
+    """
+    try:
+        im = Image.open(file_path)
+        pc_user = getpass.getuser()
+        meta = PngImagePlugin.PngInfo()
+        meta.add_text("Software", f"CarcinoMeter v{version}")
+        meta.add_text("Source", "Laboratorio de Inflamacao UFRJ")
+        meta.add_text("Description", comment_text)
+        meta.add_text("Author", f"{pc_user} | Laboratorio de Inflamacao UFRJ")
+        raw_pixels = im.tobytes()
+        digital_seal = hashlib.sha256(raw_pixels).hexdigest()
+        meta.add_text("DigitalSeal", digital_seal)
+        im.save(file_path, "PNG", pnginfo=meta)
+    except Exception as e:
+        print(f"Metadata Injection Warning (PNG): {e}")
+
 def cv2_imread_unicode(filename, flags=cv2.IMREAD_COLOR):
+    """
+    Reads an image from a file path that may contain non-ASCII/Unicode characters, preventing standard OpenCV crashing or loading failures.
+    Args:
+        filename (str/Path): Absolute or relative path to the image file.
+        flags (int): OpenCV image reading flags (defaults to IMREAD_COLOR).
+    Returns:
+        numpy.ndarray: The decoded image, or None if reading fails.
+    """
     try:
         n = np.fromfile(filename, dtype=np.uint8)
         return cv2.imdecode(n, flags)
@@ -46,6 +88,15 @@ def cv2_imread_unicode(filename, flags=cv2.IMREAD_COLOR):
         return None
 
 def cv2_imwrite_unicode(filename, img, params=None):
+    """
+    Writes an image matrix to a file path containing potential unicode characters, bypassing OpenCV limitations with non-ASCII file systems.
+    Args:
+        filename (str/Path): Target output file path.
+        img (numpy.ndarray): The image matrix data to save.
+        params (list, optional): OpenCV encoding parameters.
+    Returns:
+        bool: True if the file was written successfully, False otherwise.
+    """
     try:
         ext = os.path.splitext(filename)[1]
         result, buf = cv2.imencode(ext, img, params)
@@ -59,6 +110,13 @@ def cv2_imwrite_unicode(filename, img, params=None):
         return False
 
 def get_resource_path(relative_path):
+    """
+    Resolves and returns the absolute path to an internal application resource, ensuring stability across native execution environments and compiled states.
+    Args:
+        relative_path (str): Relative path within the software directory.
+    Returns:
+        str: Absolute system path to the requested resource.
+    """
     try:
         base_path = os.path.dirname(os.path.abspath(__file__))
     except NameError:
@@ -66,6 +124,9 @@ def get_resource_path(relative_path):
     return os.path.join(base_path, relative_path)
 
 def open_help_file():
+    """
+    Locates and launches the HTML documentation file (CarcinoHelp.html) in the user's system default web browser.
+    """
     try:
         internal_help_path = get_resource_path("CarcinoHelp.html")
         exe_dir = Path(sys.executable).parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
@@ -84,6 +145,78 @@ def open_help_file():
     except Exception as e:
         print(f"Error opening help: {e}")
 
+def audit_secured_csv_file(csv_path):
+    """
+    Verifies the cryptographic integrity of an exported CarcinoMeter CSV file by recalculating its data payload hash and comparing it with the embedded DigitalSeal.
+    Args:
+        csv_path (str/Path): Path to the target report file.
+    Returns:
+        str: A report message confirming file authenticity or detailing a security violation.
+    """
+    try:
+        with open(csv_path, "r", encoding="utf-8", newline="") as f:
+            lines = f.readlines()
+        saved_signature = None
+        data_lines = []
+        
+        for line in lines:
+            if line.startswith("# DigitalSeal:"):
+                saved_signature = line.replace("# DigitalSeal:", "").strip()
+            elif line.startswith("#"):
+                continue
+            else:
+                data_lines.append(line)
+                
+        if not saved_signature:
+            return "VIOLATION DETECTED:\nMissing validation seal. This file is not authenticated."
+            
+        csv_content_payload = "".join(data_lines).strip()
+        calculated_signature = hashlib.sha256(csv_content_payload.encode('utf-8')).hexdigest()
+        
+        if calculated_signature == saved_signature:
+            return "SUCCESS: Spreadsheet results data is authentic. No violation detected."
+        else:
+            return "VIOLATION DETECTED:\nSpreadsheet content mismatch. Measurement values have been altered post-analysis."
+            
+    except Exception as e:
+        return f"Audit Error: Could not read sheet structure. Details: {e}"
+    
+def audit_png_image_outputs(folder_path):
+    """
+    Audits all PNG images inside a directory, validating their pixel data against the internal embedded metadata digital signature seal.
+    Args:
+        folder_path (str/Path): Path to the folder containing image outputs.
+    Returns:
+        str: A detailed tracking report log mapping the health status of each image.
+    """    
+    valid_exts = {".png"}
+    files = [f for f in Path(folder_path).iterdir() if f.is_file() and f.suffix.lower() in valid_exts]
+    
+    if not files:
+        return "No output images found in the selected folder."
+    report = []
+    for file_path in files:
+        try:
+            im = Image.open(file_path)
+            info = im.info
+            
+            if "DigitalSeal" not in info:
+                report.append(f"{file_path.name}: UNPROTECTED (Data integrity compromised)")
+                continue
+                
+            saved_seal = info["DigitalSeal"]
+            raw_pixels = im.tobytes()
+            current_seal = hashlib.sha256(raw_pixels).hexdigest()
+            
+            if current_seal == saved_seal:
+                report.append(f"{file_path.name}: VALID (Authentic pixel data)")
+            else:
+                report.append(f"{file_path.name}: VIOLATED (Data integrity compromised)")
+        except Exception as e:
+            report.append(f"{file_path.name}: ERROR (Could not read image metadata: {e})")
+
+    return "\n".join(report)
+
 # =============================================================================
 # 4. LOGGING SYSTEM
 # Handles thread-safe logging
@@ -97,9 +230,16 @@ class QueueLogger(logging.Handler):
         self.text_widget.after(100, self.process_queue)
 
     def emit(self, record):
-        msg = self.format(record)
-        self.log_queue.put(msg)
-        self.write_to_file(msg)
+        log_entry = self.format(record).strip()
+        self.log_queue.put(log_entry)
+        if self.log_file_path and log_entry:
+            timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]
+            secured_log_line = f"[{timestamp}] {log_entry}\n"
+            try:
+                with open(self.log_file_path, "a", encoding="utf-8") as f:
+                    f.write(secured_log_line)
+            except Exception:
+                pass
 
     def write(self, msg): 
         if msg.strip() or "_" in msg: 
@@ -135,9 +275,14 @@ class QueueLogger(logging.Handler):
 # 5. CORE IMAGE PROCESSING LOGIC
 # The main objective of the application: detects and measures spheroids
 # =============================================================================
-def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_dir, save_output=True, out_color="color", draw_scale_bar=True, scale_bar_mm=1.0, save_clean_image=True, processing_mode="Automatic", analysis_mode="brightfield"):
+def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_dir, save_output=True, out_color="color", draw_scale_bar=True, scale_bar_mm=1.0, save_clean_image=True, processing_mode="Automatic", analysis_mode="brightfield", ui_mode="Isolated Spheroid (One per image)"):
+    """
+    Core computer algorithm. Applies custom bilateral filtering, dynamic Otsu thresholding, and morphological operations to segment and measure organoid/spheroid structures.
+    Returns:
+        tuple: A list of dicts containing all morphometric data rows and the annotated validation image.
+    """
     if save_output:
-        print("_" * 45) 
+        print("_" * 44) 
         print(f"Processing: {file_origin}")
 
     gray_sphe = cv2.cvtColor(img_origin, cv2.COLOR_BGR2GRAY)
@@ -151,296 +296,541 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
     kernel_sphe = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
     opened_sphe = cv2.morphologyEx(thresh_sphe, cv2.MORPH_OPEN, kernel_sphe, iterations=1)
     closed_sphe = cv2.morphologyEx(opened_sphe, cv2.MORPH_CLOSE, kernel_sphe, iterations=2)
-
     contours_sphe, _ = cv2.findContours(closed_sphe, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     
     min_area = 1000
-    filtered_contours = [cnt for cnt in contours_sphe if cv2.contourArea(cnt) > min_area]
-    
     h, w = gray_sphe.shape
-    center = np.array([w // 2, h // 2])
-    
-    sphe_found = None
-    if filtered_contours:
-        filtered_contours.sort(key=lambda cnt: np.linalg.norm(np.mean(cnt, axis=0)[0] - center))
-        sphe_found = filtered_contours[0]
+    sphe_found = []
 
-    area_px, diam_px, perimeter_px, convex_hull_px, circularity, width_px, height_px, aspect_ratio = 0, 0, 0, 0, 0, 0, 0, 0
+    if ui_mode == "Isolated Spheroid (One per image)":
+        filtered_contours = [cnt for cnt in contours_sphe if cv2.contourArea(cnt) > min_area]
+        if filtered_contours:
+            center = np.array([w // 2, h // 2])
+            filtered_contours.sort(key=lambda cnt: np.linalg.norm(np.mean(cnt, axis=0)[0] - center))
+            sphe_found.append(filtered_contours[0]) 
+    
+    elif ui_mode == "Spheroid Scanning (Multiple per image)":
+        for cnt in contours_sphe:
+            if cv2.contourArea(cnt) > min_area:
+                x_box, y_box, w_box, h_box = cv2.boundingRect(cnt)
+                center_y = y_box + (h_box // 2)
+                if center_y > (h * 0.90):
+                    continue
+                margin = 3
+                if (x_box <= margin or 
+                    y_box <= margin or 
+                    (x_box + w_box) >= (w - margin) or 
+                    (y_box + h_box) >= (h - margin)):
+                    continue
+                
+                sphe_found.append(cnt)
+
     visual_img = img_origin.copy()
     contour_img = img_origin.copy()
     clean_img = img_origin.copy()
     spheroid_bbox = None
-
-    if sphe_found is not None:
-        area_px = cv2.contourArea(sphe_found)
-        diam_px = 2 * np.sqrt(area_px / np.pi)
-        perimeter_px = cv2.arcLength(sphe_found, True)
-        
-        rect = cv2.minAreaRect(sphe_found)
-        box = cv2.boxPoints(rect)
-        box = np.intp(box)
-        spheroid_bbox = box
-        
-        (w_rect, h_rect) = rect[1]
-        width_px = max(w_rect, h_rect)
-        height_px = min(w_rect, h_rect)
-        if width_px > 0: aspect_ratio = height_px / width_px
-        
-        hull = cv2.convexHull(sphe_found)
-        convex_hull_px = cv2.arcLength(hull, True)
-        if convex_hull_px > 0: circularity = (4 * np.pi * area_px) / (convex_hull_px ** 2)
-
-        print("Organoid detected:")
-        if mm_per_pixel > 0:
-            print(f"   Area: {area_px * (mm_per_pixel**2):.2f} mm²")
-            print(f"   Diameter: {diam_px * mm_per_pixel:.2f} mm")
-            print(f"   Perimeter (Real | Hull): {perimeter_px * mm_per_pixel:.2f} | {convex_hull_px * mm_per_pixel:.2f} mm")
-            print(f"   Height (min) | Width (max) : {height_px * mm_per_pixel:.2f} | {width_px * mm_per_pixel:.2f} mm")
-        else:
-            print(f"   Area: {area_px:.0f} px²")
-            print(f"   Diameter: {diam_px:.2f} px")
-            print(f"   Perimeter (Real | Hull): {perimeter_px:.2f} | {convex_hull_px:.2f} px")
-            print(f"   Height (min) | Width (max) : {height_px:.2f} | {width_px:.2f} px")
-            
-        print(f"   Circularity (Hull-based): {circularity:.2f}")
-        print(f"   Aspect Ratio: {aspect_ratio:.2f}")
-
-        for img in [visual_img, contour_img]:
-            cv2.drawContours(img, [sphe_found], -1, (255, 255, 0), 2) 
-            cv2.drawContours(img, [box], 0, (50, 0, 150), 2) 
-            cv2.drawContours(img, [hull], -1, (128, 0, 128), 2) 
-
-        font = cv2.FONT_HERSHEY_SIMPLEX
-        if mm_per_pixel > 0:
-            area_mm2 = area_px * (mm_per_pixel ** 2)
-            diam_mm = diam_px * mm_per_pixel
-            perimeter_mm = perimeter_px * mm_per_pixel
-            convex_hull_mm = convex_hull_px * mm_per_pixel
-            width_mm = width_px * mm_per_pixel
-            height_mm = height_px * mm_per_pixel
-            
-            texts = [
-                f"Area: {area_mm2:.2f} mm2",
-                f"Diameter: {diam_mm:.2f} mm",
-                f"Perimeter: {perimeter_mm:.2f} mm",
-                f"Convex Hull: {convex_hull_mm:.2f} mm",
-                f"Height (min): {height_mm:.2f} mm",
-                f"Width (max): {width_mm:.2f} mm",
-                f"Circularity: {circularity:.2f}",
-                f"Aspect Ratio: {aspect_ratio:.2f}"
-            ]
-        else:
-            texts = [
-                f"Area: {area_px:.0f} px2",
-                f"Diameter: {diam_px:.0f} px",
-                f"Perimeter: {perimeter_px:.0f} px",
-                f"Convex Hull: {convex_hull_px:.0f} px",
-                f"Height (min): {height_px:.0f} px",
-                f"Width (max): {width_px:.0f} px",
-                f"Circularity: {circularity:.2f}",
-                f"Aspect Ratio: {aspect_ratio:.2f}"
-            ]
-        
-        tx = int(np.max(box[:, 0])) + 15
-        ty = int(np.min(box[:, 1])) + 30
-        if tx + 350 > w: tx = int(np.min(box[:, 0])) - 360
-        if tx < 10: tx = 10
-        if ty < 30: ty = 30
-
-        for i, text in enumerate(texts):
-            y_pos = ty + (i * 30)
-            cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (169,169,169), 4) 
-            cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (0,0,0), 3) 
-    else:
-        if save_output: print("No organoid detected.")
-
     scale_drawn = False
-    if draw_scale_bar and mm_per_pixel > 0 and scale_bar_mm > 0:
-        bar_px = int(scale_bar_mm / mm_per_pixel)
-        pad = 50
-        
-        if spheroid_bbox is not None:
-            bx = int(np.max(spheroid_bbox[:, 0]))
-            by = int(np.max(spheroid_bbox[:, 1]))
-            x1 = bx - bar_px - pad
-            y1 = by + pad
+    rows_list = []
+
+    if ui_mode == "Isolated Spheroid (One per image)":
+        if sphe_found:
+            single_sphe = sphe_found[0]
+            
+            area_px = cv2.contourArea(single_sphe)
+            diam_px = 2 * np.sqrt(area_px / np.pi)
+            perimeter_px = cv2.arcLength(single_sphe, True)
+            
+            rect = cv2.minAreaRect(single_sphe)
+            box = cv2.boxPoints(rect)
+            box = np.intp(box)
+            spheroid_bbox = box
+            
+            (w_rect, h_rect) = rect[1]
+            width_px = max(w_rect, h_rect)
+            height_px = min(w_rect, h_rect)
+            
+            aspect_ratio = height_px / width_px if width_px > 0 else 0
+            epsilon = 0.003 * perimeter_px
+            smooth_contour = cv2.approxPolyDP(single_sphe, epsilon, True)
+            smooth_perimeter_px = cv2.arcLength(smooth_contour, True)
+            circularity = (4 * np.pi * area_px) / (smooth_perimeter_px ** 2) if smooth_perimeter_px > 0 else 0
+
+            print("Organoid detected:")
+            if mm_per_pixel > 0:
+                print(f"   Area: {area_px * (mm_per_pixel**2):.2f} mm²")
+                print(f"   Diameter: {diam_px * mm_per_pixel:.2f} mm")
+                print(f"   Perimeter (Real | Smooth): {perimeter_px * mm_per_pixel:.2f} | {smooth_perimeter_px * mm_per_pixel:.2f} mm")
+                print(f"   Height (min) | Width (max) : {height_px * mm_per_pixel:.2f} | {width_px * mm_per_pixel:.2f} mm")
+            else:
+                print(f"   Area: {area_px:.0f} px²")
+                print(f"   Diameter: {diam_px:.2f} px")
+                print(f"   Perimeter (Real | Smooth): {perimeter_px:.2f} | {smooth_perimeter_px:.2f} px")
+                print(f"   Height (min) | Width (max) : {height_px:.2f} | {width_px:.2f} px")
+                
+            print(f"   Circularity (Smooth-based): {circularity:.2f}")
+            print(f"   Aspect Ratio: {aspect_ratio:.2f}")
+
+            for img in [visual_img, contour_img]:
+                cv2.drawContours(img, [single_sphe], -1, (255, 255, 0), 2) 
+                cv2.drawContours(img, [box], 0, (50, 0, 150), 2) 
+                cv2.drawContours(img, [smooth_contour], -1, (128, 0, 128), 2) 
+
+            font = cv2.FONT_HERSHEY_SIMPLEX
+            if mm_per_pixel > 0:
+                texts = [
+                    f"Area: {area_px * (mm_per_pixel ** 2):.2f} mm2",
+                    f"Diameter: {diam_px * mm_per_pixel:.2f} mm",
+                    f"Perimeter: {perimeter_px * mm_per_pixel:.2f} mm",
+                    f"Smooth Perimeter: {smooth_perimeter_px * mm_per_pixel:.2f} mm",
+                    f"Height (min): {height_px * mm_per_pixel:.2f} mm",
+                    f"Width (max): {width_px * mm_per_pixel:.2f} mm",
+                    f"Circularity: {circularity:.2f}",
+                    f"Aspect Ratio: {aspect_ratio:.2f}"
+                ]
+            else:
+                texts = [
+                    f"Area: {area_px:.0f} px2",
+                    f"Diameter: {diam_px:.0f} px",
+                    f"Perimeter: {perimeter_px:.0f} px",
+                    f"Smooth Perimeter: {smooth_perimeter_px:.0f} px",
+                    f"Height (min): {height_px:.0f} px",
+                    f"Width (max): {width_px:.0f} px",
+                    f"Circularity: {circularity:.2f}",
+                    f"Aspect Ratio: {aspect_ratio:.2f}"
+                ]
+            
+            tx = int(np.max(box[:, 0])) + 15
+            ty = int(np.min(box[:, 1])) + 30
+            if tx + 350 > w: tx = int(np.min(box[:, 0])) - 360
+            tx = max(10, tx)
+            ty = max(30, ty)
+            for i, text in enumerate(texts):
+                y_pos = ty + (i * 30)
+                cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (169,169,169), 4) 
+                cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (0,0,0), 3) 
+
+            row_result = {"Image": file_origin, "Analysis_Mode": ui_mode, "Processing_Type": processing_mode, "Object_ID": "01", "Area_px": area_px}
+            f = mm_per_pixel
+            if f > 0: row_result["Area_mm2"] = area_px * (f**2)
+            row_result["Diameter_px"] = diam_px
+            if f > 0: row_result["Diameter_mm"] = diam_px * f
+            row_result["Perimeter_px"] = perimeter_px
+            if f > 0: row_result["Perimeter_mm"] = perimeter_px * f
+            row_result["Sm_Perimeter_px"] = smooth_perimeter_px
+            if f > 0: row_result["Sm_Perimeter_mm"] = smooth_perimeter_px * f
+            row_result["Height_px"] = height_px
+            if f > 0: row_result["Height_mm"] = height_px * f
+            row_result["Width_px"] = width_px
+            if f > 0: row_result["Width_mm"] = width_px * f
+            row_result["Circularity"] = circularity
+            row_result["Aspect_Ratio"] = aspect_ratio
+            rows_list.append(row_result)
+
+            if draw_scale_bar and mm_per_pixel > 0 and scale_bar_mm > 0:
+                bar_px = int(scale_bar_mm / mm_per_pixel)
+                text_bar = f"{scale_bar_mm} mm"
+                (tw, th), _ = cv2.getTextSize(text_bar, font, 0.6, 2)
+                pad = 50
+                bx, by = int(np.max(spheroid_bbox[:, 0])), int(np.max(spheroid_bbox[:, 1]))
+                x1 = max(pad, min(bx - bar_px - pad, w - pad - bar_px))
+                y1 = max(pad, min(by + pad, h - pad - 10))
+                x2 = x1 + bar_px
+                cv2.line(visual_img, (x1, y1), (x2, y1), (169,169,169), 4)
+                cv2.line(visual_img, (x1, y1), (x2, y1), (0,0,0), 3)
+                cv2.putText(visual_img, text_bar, (x1 + (bar_px - tw) // 2, y1 + th + 5), font, 0.6, (169,169,169), 4)
+                cv2.putText(visual_img, text_bar, (x1 + (bar_px - tw) // 2, y1 + th + 5), font, 0.6, (0,0,0), 3)
+                scale_drawn = True
+
+            if save_clean_image:
+                x_b, y_b, w_b, h_b = cv2.boundingRect(single_sphe)
+                margin = 60  
+                cx1, cy1 = max(0, x_b - margin), max(0, y_b - margin)
+                cx2, cy2 = min(w, x_b + w_b + margin), min(h, y_b + h_b + margin)
+                clean_img = img_origin[cy1:cy2, cx1:cx2].copy()
+                if scale_drawn:
+                    ch_clean = clean_img.shape[:2][0]
+                    cv2.line(clean_img, (30, ch_clean - 45), (30 + bar_px, ch_clean - 45), (169,169,169), 4)
+                    cv2.line(clean_img, (30, ch_clean - 45), (30 + bar_px, ch_clean - 45), (0,0,0), 3)
+                    cv2.putText(clean_img, text_bar, (30 + (bar_px - tw) // 2, ch_clean - 45 + th + 5), font, 0.6, (169,169,169), 4)
+                    cv2.putText(clean_img, text_bar, (30 + (bar_px - tw) // 2, ch_clean - 45 + th + 5), font, 0.6, (0,0,0), 3)
         else:
-            x1, y1 = w - bar_px - pad, h - pad - 20
+            if save_output: print("No organoid detected.")
+            rows_list.append({"Image": file_origin, "Analysis_Mode": ui_mode, "Object_ID": "None", "Processing_Mode": processing_mode, "Area_px": 0})
 
-        x1 = max(pad, min(x1, w - pad - bar_px))
-        y1 = max(pad, min(y1, h - pad - 10))
-        x2 = x1 + bar_px
+    elif ui_mode == "Spheroid Scanning (Multiple per image)":
+        if sphe_found:
+            print(f"Scanning detected {len(sphe_found)} valid organoids:")
+            font = cv2.FONT_HERSHEY_SIMPLEX
+            
+            for idx, cnt in enumerate(sphe_found):
+                obj_id = f"{idx + 1:02d}"
+                
+                area_px = cv2.contourArea(cnt)
+                diam_px = 2 * np.sqrt(area_px / np.pi)
+                perimeter_px = cv2.arcLength(cnt, True)
+                
+                rect = cv2.minAreaRect(cnt)
+                box = cv2.boxPoints(rect)
+                box = np.intp(box)
+                
+                (w_rect, h_rect) = rect[1]
+                width_px = max(w_rect, h_rect)
+                height_px = min(w_rect, h_rect)
+                
+                aspect_ratio = height_px / width_px if width_px > 0 else 0
+                epsilon = 0.003 * perimeter_px
+                smooth_contour = cv2.approxPolyDP(cnt, epsilon, True)
+                smooth_perimeter_px = cv2.arcLength(smooth_contour, True)
+                circularity = (4 * np.pi * area_px) / (smooth_perimeter_px ** 2) if smooth_perimeter_px > 0 else 0
 
-        text_bar = f"{scale_bar_mm} mm"
-        (tw, th), _ = cv2.getTextSize(text_bar, font, 0.6, 2)
-        tx = x1 + (bar_px - tw) // 2
-        ty = y1 + th + 5
+                for img in [visual_img, contour_img]:
+                    cv2.drawContours(img, [cnt], -1, (255, 255, 0), 2) 
+                    cv2.drawContours(img, [box], 0, (50, 0, 150), 2) 
+                    cv2.drawContours(img, [smooth_contour], -1, (128, 0, 128), 2)
 
-        for img in [visual_img, clean_img]:
-            cv2.line(img, (x1, y1), (x2, y1), (169,169,169), 4)
-            cv2.line(img, (x1, y1), (x2, y1), (0,0,0), 3)
-            cv2.putText(img, text_bar, (tx, ty), font, 0.6, (169,169,169), 4)
-            cv2.putText(img, text_bar, (tx, ty), font, 0.6, (0,0,0), 3)
-        scale_drawn = True
+                tx = int(np.max(box[:, 0])) + 5
+                ty = int(np.min(box[:, 1])) + 20
+                if tx + 120 > w: tx = int(np.min(box[:, 0])) - 75
+                tx = max(10, tx)
+                ty = max(20, ty)
+
+                area_txt = f"A: {area_px * (mm_per_pixel ** 2):.2f}mm2" if mm_per_pixel > 0 else f"A: {area_px:.0f}px"
+                multi_texts = [f"ID: {obj_id}", area_txt, f"C: {circularity:.2f}"]
+                
+                for i, text in enumerate(multi_texts):
+                    y_pos = ty + (i * 22)
+                    cv2.putText(visual_img, text, (tx, y_pos), font, 0.55, (169,169,169), 3) 
+                    cv2.putText(visual_img, text, (tx, y_pos), font, 0.55, (0,0,255), 2)
+
+                row_result = {"Image": file_origin, "Analysis_Mode": ui_mode, "Processing_Type": processing_mode, "Object_ID": obj_id, "Area_px": area_px}
+                f = mm_per_pixel
+                if f > 0: row_result["Area_mm2"] = area_px * (f**2)
+                row_result["Diameter_px"] = diam_px
+                if f > 0: row_result["Diameter_mm"] = diam_px * f
+                row_result["Perimeter_px"] = perimeter_px
+                if f > 0: row_result["Perimeter_mm"] = perimeter_px * f
+                row_result["Sm_Perimeter_px"] = smooth_perimeter_px
+                if f > 0: row_result["Sm_Perimeter_mm"] = smooth_perimeter_px * f
+                row_result["Height_px"] = height_px
+                if f > 0: row_result["Height_mm"] = height_px * f
+                row_result["Width_px"] = width_px
+                if f > 0: row_result["Width_mm"] = width_px * f
+                row_result["Circularity"] = circularity
+                row_result["Aspect_Ratio"] = aspect_ratio
+                rows_list.append(row_result)
+        else:
+            if save_output: print("No organoids detected in scanning.")
+            rows_list.append({"Image": file_origin, "Analysis_Mode": ui_mode, "Object_ID": "None", "Processing_Mode": processing_mode, "Area_px": 0})
 
     if out_color.lower() in ["bw", "grayscale", "greyscale"]:
         visual_img = cv2.cvtColor(visual_img, cv2.COLOR_BGR2GRAY)
         contour_img = cv2.cvtColor(contour_img, cv2.COLOR_BGR2GRAY)
         clean_img = cv2.cvtColor(clean_img, cv2.COLOR_BGR2GRAY)
 
-    row_result = {"Image": file_origin, "Processing_Mode": processing_mode, "Area_px": area_px}
-    f = mm_per_pixel
-    if f > 0: row_result["Area_mm2"] = area_px * (f**2)
-    
-    row_result["Diameter_px"] = diam_px
-    if f > 0: row_result["Diameter_mm"] = diam_px * f
-    
-    row_result["Perimeter_px"] = perimeter_px
-    if f > 0: row_result["Perimeter_mm"] = perimeter_px * f
-    
-    row_result["Convex_Hull_px"] = convex_hull_px
-    if f > 0: row_result["Convex_Hull_mm"] = convex_hull_px * f
-    
-    row_result["Height_px"] = height_px
-    if f > 0: row_result["Height_mm"] = height_px * f
-    
-    row_result["Width_px"] = width_px
-    if f > 0: row_result["Width_mm"] = width_px * f
-    
-    row_result["Circularity"] = circularity
-    row_result["Aspect_Ratio"] = aspect_ratio
-
     if save_output and output_base_dir:
         name_base = os.path.splitext(file_origin)[0]
-        
         fig, axs = plt.subplots(1, 3, figsize=(12, 4))
         axs[0].imshow(cv2.cvtColor(img_origin, cv2.COLOR_BGR2RGB)); axs[0].set_title("Original"); axs[0].axis('off')
         axs[1].imshow(thresh_sphe, cmap='gray'); axs[1].set_title("Threshold"); axs[1].axis('off')
-        
         if out_color.lower() in ["bw", "grayscale"]:
             axs[2].imshow(contour_img, cmap='gray')
         else:
             axs[2].imshow(cv2.cvtColor(contour_img, cv2.COLOR_BGR2RGB))
         axs[2].set_title("Validation"); axs[2].axis('off')
-        
         plt.tight_layout()
-        plt.savefig(os.path.join(output_base_dir, f"{name_base}_detail.png"))
+        
+        detail_full_path = os.path.join(output_base_dir, f"{name_base}_detail.png")
+        plt.savefig(detail_full_path, bbox_inches='tight', dpi=150)
         plt.close(fig)
+        inject_png_metadata(detail_full_path, "Spheroid quantification processing run summary subplots matrix report.")
 
-        cv2_imwrite_unicode(os.path.join(output_base_dir, f"{name_base}_quantified.png"), visual_img)
-        if scale_drawn and save_clean_image: 
-            cv2_imwrite_unicode(os.path.join(output_base_dir, f"{name_base}_clean.png"), clean_img)
+        quant_full_path = os.path.join(output_base_dir, f"{name_base}_quantified.png")
+        cv2_imwrite_unicode(quant_full_path, visual_img)
+        meta_area = rows_list[0]["Area_px"] if rows_list else 0
+        meta_circ = rows_list[0]["Circularity"] if "Circularity" in rows_list[0] else 0
+        inject_png_metadata(quant_full_path, f"Spheroid Metrics - Base Area: {meta_area}px, Circularity: {meta_circ:.4f}")
 
-    return row_result, visual_img
+        if scale_drawn and save_clean_image and ui_mode == "Isolated Spheroid (One per image)": 
+            clean_full_path = os.path.join(output_base_dir, f"{name_base}_clean.png")
+            cv2_imwrite_unicode(clean_full_path, clean_img)
+            inject_png_metadata(clean_full_path, "Clean isolated spheroid crop window segment with anchored scale bar.")
+
+    return rows_list, visual_img
 
 # =============================================================================
 # 6. CALIBRATION WINDOW
 # =============================================================================
 class CalibrationWindow(tk.Toplevel):
+    """
+    Graphical window used to compute the pixel-to-millimeter spatial conversion factor. 
+    This class handles interactive image canvas operations (mouse drags, zooming, and panning), 
+    manages manual line coordinates, and implements automated Hough Line Transform 
+    algorithms to detect calibration scale bar elements dynamically.
+    """
     def __init__(self, parent, app_instance):
         super().__init__(parent)
         self.title("Pixel Scale Calculator")
         self.geometry("900x700")
         self.app_instance = app_instance
         self.scale = 1.0
-        
+        self.transient(parent)
+        self.grab_set()
+        self.focus_force()
         self.canvas = tk.Canvas(self, bg="#333", cursor="cross")
         self.canvas.pack(fill=tk.BOTH, expand=True)
         
         btn_frame = ttk.Frame(self)
         btn_frame.pack(fill=tk.X, pady=10)
-        ttk.Button(btn_frame, text="Load Image (1mm)", command=self.load_image).pack(side=tk.LEFT, padx=10)
+        ttk.Button(btn_frame, text="Load Scale Image", command=self.load_image).pack(side=tk.LEFT, padx=10)
         ttk.Button(btn_frame, text="Reset Line", command=self.reset).pack(side=tk.LEFT)
         ttk.Button(btn_frame, text="Confirm & Save", style="Accent.TButton", command=self.confirm).pack(side=tk.RIGHT, padx=10)
-        self.lbl_info = ttk.Label(btn_frame, text="Click & Drag to draw a 1mm line.")
+        self.lbl_info = ttk.Label(btn_frame, text="Click & Drag to draw a line over your ruler/bar.")
         self.lbl_info.pack(side=tk.LEFT, padx=20)
-
         self.canvas.bind("<Button-1>", self.on_down)
         self.canvas.bind("<B1-Motion>", self.on_drag)
         self.canvas.bind("<ButtonRelease-1>", self.on_up)
+        self.canvas.bind("<MouseWheel>", self.on_zoom)
+        self.canvas.bind("<Button-4>", self.on_zoom)
+        self.canvas.bind("<Button-5>", self.on_zoom)
         
         self.img_data, self.img_path, self.tk_img = None, None, None
         self.factor, self.start, self.end, self.line = 0.0, None, None, None
+        self.user_size_mm = 1.0
+        self.zoom_level = 1.0
+        self.pan_x = 0
+        self.pan_y = 0
+
+    def on_zoom(self, e):
+        if self.img_data is None: return
+        if e.delta > 0 or e.num == 4:
+            fade = 1.2
+        else:
+            fade = 0.8
+        
+        new_zoom = max(1.0, min(10.0, self.zoom_level * fade))
+        if new_zoom == self.zoom_level: return
+        mx = self.canvas.canvasx(e.x)
+        my = self.canvas.canvasy(e.y)
+        img_x = (mx - self.pan_x) / self.scale
+        img_y = (my - self.pan_y) / self.scale
+
+        self.zoom_level = new_zoom
+        
+        h, w = self.img_data.shape[:2]
+        cw, ch = 880, 600
+        base_scale = min(cw/w, ch/h)
+        self.scale = base_scale * self.zoom_level
+        self.pan_x = mx - (img_x * self.scale)
+        self.pan_y = my - (img_y * self.scale)
+        
+        self.display()
 
     def load_image(self):
-        path = filedialog.askopenfilename(filetypes=[("Images", "*.jpg *.png *.tif")])
+        path = filedialog.askopenfilename(filetypes=[("Images", "*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp")])
         if path:
             self.img_path = path
             self.img_data = cv2_imread_unicode(path)
+            self.zoom_level = 1.0
+            self.pan_x = 0
+            self.pan_y = 0
             self.display()
+            self.detect_scale_line()
     
     def display(self):
         if self.img_data is None: return
+        self.canvas.delete("all")
         h, w = self.img_data.shape[:2]
         cw, ch = 880, 600
-        scale = min(cw/w, ch/h)
-        nw, nh = int(w*scale), int(h*scale)
-        self.scale = scale
-        img_r = cv2.resize(self.img_data, (nw, nh))
         
+        if self.zoom_level == 1.0:
+            base_scale = min(cw/w, ch/h)
+            self.scale = base_scale * self.zoom_level
+            self.pan_x = 0
+            self.pan_y = 0
+        
+        nw, nh = int(w * self.scale), int(h * self.scale)
+        img_r = cv2.resize(self.img_data, (nw, nh))
         self.tk_img = ImageTk.PhotoImage(Image.fromarray(cv2.cvtColor(img_r, cv2.COLOR_BGR2RGB)), master=self)
-        self.canvas.config(width=nw, height=nh)
-        self.canvas.create_image(0,0, anchor=tk.NW, image=self.tk_img)
+        self.canvas.config(width=min(nw, cw), height=min(nh, ch))
+        self.canvas.create_image(self.pan_x, self.pan_y, anchor=tk.NW, image=self.tk_img)
+
+        if self.start and self.end:
+            s_x = int(self.start[0] * self.scale + self.pan_x)
+            s_y = int(self.start[1] * self.scale + self.pan_y)
+            e_x = int(self.end[0] * self.scale + self.pan_x)
+            e_y = int(self.end[1] * self.scale + self.pan_y)
+            self.line = self.canvas.create_line(s_x, s_y, e_x, e_y, fill="yellow", width=2)
 
     def on_down(self, e):
         if self.img_data is None: return
-        self.start = (e.x, e.y)
+        img_x = (e.x - self.pan_x) / self.scale
+        img_y = (e.y - self.pan_y) / self.scale
+        self.start = (img_x, img_y)
+        self.end = None
         if self.line: self.canvas.delete(self.line)
 
     def on_drag(self, e):
         if self.start:
             if self.line: self.canvas.delete(self.line)
-            self.line = self.canvas.create_line(self.start[0], self.start[1], e.x, e.y, fill="yellow", width=2)
+            s_x = int(self.start[0] * self.scale + self.pan_x)
+            s_y = int(self.start[1] * self.scale + self.pan_y)
+            self.line = self.canvas.create_line(s_x, s_y, e.x, e.y, fill="yellow", width=2)
 
     def on_up(self, e):
         if self.start:
-            dist = np.sqrt((e.x - self.start[0])**2 + (e.y - self.start[1])**2)
-            if dist < 5: return
-            self.end = (e.x, e.y)
-            self.factor = 1.0 / (dist / self.scale)
-            self.lbl_info.config(text=f"Factor: {self.factor:.8f} mm/px")
+            img_x = (e.x - self.pan_x) / self.scale
+            img_y = (e.y - self.pan_y) / self.scale
+            h, w = self.img_data.shape[:2]
+            img_x = max(0, min(int(img_x), w - 1))
+            img_y = max(0, min(int(img_y), h - 1))
+            self.end = (img_x, img_y)
+            self.display()
+            dist = np.sqrt((self.end[0] - self.start[0])**2 + (self.end[1] - self.start[1])**2)
+            self.lbl_info.config(text=f"Line drawn successfully. ({dist:.1f} px)")
+
+    def detect_scale_line(self):
+        """
+        Automatically detects a calibration scale bar candidate inside the loaded image.
+        This method crops the four corners of the image into regions of interest (ROIs), 
+        applies bilateral filtering, adaptive thresholding, and morphological operations, 
+        and then utilizes the Probabilistic Hough Line Transform to scan for horizontal 
+        line structures. If a candidate is found, it prompts the user for verification.
+        """
+        if self.img_data is None: return
+        h, w = self.img_data.shape[:2]
+        gray = cv2.cvtColor(self.img_data, cv2.COLOR_BGR2GRAY)
+        box_w = int(w * 0.20)
+        box_h = int(h * 0.20)
+        
+        corners = [
+            {"name": "Bottom-Right", "x1": w - box_w, "y1": h - box_h, "x2": w, "y2": h},
+            {"name": "Bottom-Left",  "x1": 0,         "y1": h - box_h, "x2": box_w, "y2": h},
+            {"name": "Top-Right",    "x1": w - box_w, "y1": 0,         "x2": w, "y2": box_h},
+            {"name": "Top-Left",     "x1": 0,         "y1": 0,         "x2": box_w, "y2": box_h}
+        ]
+        best_line = None
+        max_len = 0
+        offset_x, offset_y = 0, 0
+        
+        for corner in corners:
+            roi = gray[corner["y1"]:corner["y2"], corner["x1"]:corner["x2"]]
+            blur = cv2.bilateralFilter(roi, 5, 50, 50)
+            thresh = cv2.adaptiveThreshold(blur, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, 
+                                           cv2.THRESH_BINARY_INV, 15, 7)
+            
+            kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (15, 1))
+            cleaned_roi = cv2.morphologyEx(thresh, cv2.MORPH_OPEN, kernel)
+            edges = cv2.Canny(cleaned_roi, 50, 150, apertureSize=3)
+            lines = cv2.HoughLinesP(edges, rho=1, theta=np.pi/180, threshold=25, minLineLength=35, maxLineGap=15)
+            
+            if lines is not None:
+                for line_vec in lines:
+                    x1, y1, x2, y2 = line_vec[0]
+                    if abs(y2 - y1) < abs(x2 - x1) * 0.15:
+                        length = np.sqrt((x2 - x1)**2 + (y2 - y1)**2)
+                        if length > max_len:
+                            max_len = length
+                            best_line = (x1, y1, x2, y2)
+                            offset_x = corner["x1"]
+                            offset_y = corner["y1"]
+                            
+        if best_line is not None:
+            x1, y1, x2, y2 = best_line
+            self.start = (float(x1 + offset_x), float(y1 + offset_y))
+            self.end = (float(x2 + offset_x), float(y2 + offset_y))
+            self.display()
+            self.lbl_info.config(text="Line detected! Click 'Confirm' if correct, or drag to manual redraw.")
+            answer = messagebox.askyesno("Scale Auto-Detection", "CarcinoMeter found a scale bar candidate. Is the drawn line correct?")
+            if answer:
+                self.confirm()
+            else:
+                self.reset()
 
     def reset(self):
         self.canvas.delete("all")
-        self.display()
         self.factor = 0.0
         self.start = None
+        self.end = None
+        self.zoom_level = 1.0
+        self.pan_x = 0
+        self.pan_y = 0
+        self.display()
+        self.lbl_info.config(text="Click & Drag to draw a line over your ruler/bar.")
 
     def confirm(self):
-        if self.factor > 0:
+        if self.start is not None and self.end is not None:
+            user_input = simpledialog.askstring(
+                "Scale Distance", 
+                "Enter the real size of the drawn line in millimeters (mm):\n\n(e.g., 1.0 for 1mm, 0.2 for 200 micrometers)",
+                parent=self
+            )
+            if user_input is None:
+                return
+                
+            try:
+                user_size = float(user_input.strip().replace(',', '.'))
+                if user_size <= 0:
+                    messagebox.showerror("Error", "The size must be greater than zero.")
+                    return
+            except ValueError:
+                messagebox.showerror("Error", "Invalid input! Please enter a valid number.")
+                return
+                
+            self.user_size_mm = user_size
+
+            p1 = (int(self.start[0]), int(self.start[1]))
+            p2 = (int(self.end[0]), int(self.end[1]))
+            dist_real_px = np.sqrt((p2[0] - p1[0])**2 + (p2[1] - p1[1])**2)
+            self.factor = self.user_size_mm / dist_real_px
             factor_str = f"{self.factor:.8f}"
             pyperclip.copy(factor_str)
-            self.save_calibration_image(factor_str)
             self.app_instance.set_factor(self.factor)
+            print(f"\n--- NEW CALIBRATION CONVERSION ---")
+            print(f"Line physical size entered: {self.user_size_mm} mm")
+            print(f"Line pixel size calculated: {dist_real_px:.2f} px")
+            print(f"Resulting factor: {factor_str} mm/px (Copied to clipboard)")
+            self.save_calibration_image(factor_str, dist_real_px)
             messagebox.showinfo("Success", f"Factor: {factor_str} mm/px (Copied)\nImage saved.")
             self.destroy()
         else: messagebox.showerror("Error", "Draw line first.")
 
-    def save_calibration_image(self, factor_str):
+    def save_calibration_image(self, factor_str, line_px):
+        """
+        Generates and saves a visual calibration audit image with overlay texts and signatures.
+        Args:
+            factor_str (str): The calculated conversion factor formatted as a string (mm/px).
+            line_px (float): The length of the user-drawn or detected calibration line in pixels.
+        """
         if self.img_data is None or self.start is None or self.end is None: return
-        p1 = (int(self.start[0] / self.scale), int(self.start[1] / self.scale))
-        p2 = (int(self.end[0] / self.scale), int(self.end[1] / self.scale))
-        
+        p1 = (int(self.start[0]), int(self.start[1]))
+        p2 = (int(self.end[0]), int(self.end[1]))
         cali_out = self.img_data.copy()
         cv2.line(cali_out, p1, p2, (0, 0, 255), 2)
-        
-        line_px = np.sqrt((p2[0]-p1[0])**2 + (p2[1]-p1[1])**2)
-        
         font = cv2.FONT_HERSHEY_SIMPLEX
         def draw_txt(img, txt, pos):
             cv2.putText(img, txt, pos, font, 1.5, (0, 0, 0), 6)
             cv2.putText(img, txt, pos, font, 1.5, (0, 0, 255), 3)
-        draw_txt(cali_out, f"1mm = {line_px:.2f} px", (20, 50))
+        draw_txt(cali_out, f"Scale Bar = {self.user_size_mm} mm ({line_px:.2f} px)", (20, 50))
         draw_txt(cali_out, f"Factor = {factor_str} mm/px", (20, 110))
         
         if self.img_path:
             path_obj = Path(self.img_path)
-            cv2_imwrite_unicode(str(path_obj.parent / f"{path_obj.stem}_calibrated.png"), cali_out)
+            safe_size_str = str(self.user_size_mm).replace('.', '_')
+            cali_full_path = str(path_obj.parent / f"{path_obj.stem}_calibrated_{safe_size_str}mm.png")
+            cv2_imwrite_unicode(cali_full_path, cali_out)
+            inject_png_metadata(cali_full_path, f"Calibration Audit - Ruler size: {self.user_size_mm} mm, Calculated Factor: {factor_str} mm/px")
 
 # =============================================================================
 # 7. MAIN APPLICATION CLASS
 # =============================================================================
 class CarcinoMeterApp:
+    """
+    The main orchestrator class for the CarcinoMeter application.
+    This class constructs the primary graphical user interface (GUI) using Tkinter, 
+    manages user configuration states (processing modes, scale lengths, file formats), 
+    coordinates thread-isolated automated batch operations, and interfaces directly 
+    with the core computer vision algorithms and cryptographic integrity modules.
+    """
     def __init__(self, root):
         self.root = root
         self.root.title(f"InflammaHUB: CarcinoMeter v{version}")
@@ -459,7 +849,8 @@ class CarcinoMeterApp:
         self.var_csv = tk.StringVar(master=self.root, value="USA")
         self.var_mode = tk.StringVar(master=self.root, value="Brightfield")
         self.var_color = tk.StringVar(master=self.root, value="Color")
-        
+        self.analysis_mode = tk.StringVar(master=self.root, value="Isolated Spheroid (One per image)")
+
         self.var_scale_active = tk.BooleanVar(master=self.root, value=True)
         self.var_scale_len = tk.StringVar(master=self.root, value="1.0")
         self.var_clean_img = tk.BooleanVar(master=self.root, value=True)
@@ -487,7 +878,7 @@ class CarcinoMeterApp:
             log_dir = Path.home() / "Documents" / "Carcinologs"
             os.makedirs(log_dir, exist_ok=True)
             now = datetime.now()
-            self.log_file = log_dir / f"log_{now.strftime('%Y-%m-%d_%H-%M-%S')}.txt"
+            self.log_file = log_dir / f"log_{now.strftime('%Y-%m-%d_%H-%M-%S')}.log"
             self.log_handle = open(self.log_file, "w", encoding="utf-8")
             
             header = (
@@ -522,36 +913,61 @@ class CarcinoMeterApp:
         ttk.Separator(left).pack(fill=tk.X, pady=5)
 
         t_frame = ttk.Frame(left); t_frame.pack(fill=tk.X)
-        for txt, cmd in [("Reset", self.reset_app), ("Help", open_help_file), ("Contact", self.contact_author)]:
+        button_configs = [
+            ("Reset", self.reset_app), 
+            ("Help", open_help_file), 
+            ("Audit", self.run_security_audit), 
+            ("Contact", self.contact_author)
+        ]
+        for txt, cmd in button_configs:
             ttk.Button(t_frame, text=txt, command=cmd).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=1)
 
-        set_frame = ttk.LabelFrame(left, text="Settings", padding=10); set_frame.pack(fill=tk.X, pady=10)
+        fr_mode = ttk.Frame(left); fr_mode.pack(fill=tk.X, pady=5)
+        ttk.Label(fr_mode, text="Mode:", font=("Arial", 10, "bold")).pack(side=tk.LEFT, padx=2)
+        self.mode_combo = ttk.Combobox(
+            fr_mode, 
+            textvariable=self.analysis_mode, 
+            values=["Isolated Spheroid (One per image)", "Spheroid Scanning (Multiple per image)"],
+            state="readonly",
+            width=22
+        )
+        self.mode_combo.pack(side=tk.RIGHT, fill=tk.X, expand=True)
+        self.mode_combo.bind("<<ComboboxSelected>>", self.update_ui_for_mode)
 
-        fr = ttk.Frame(set_frame); fr.pack(fill=tk.X, pady=2)
+        self.set_frame = ttk.LabelFrame(left, text="Settings", padding=10)
+        self.set_frame.pack(fill=tk.X, pady=10)
+
+        fr = ttk.Frame(self.set_frame); fr.pack(fill=tk.X, pady=2)
         ttk.Label(fr, text="Conversion Factor:").pack(side=tk.LEFT)
         self.entry_factor = ttk.Entry(fr, textvariable=self.var_factor, width=15)
         self.entry_factor.pack(side=tk.RIGHT)
-        ttk.Button(set_frame, text="Generate Factor...", command=self.open_calibrator).pack(fill=tk.X, pady=2)
+        ttk.Button(self.set_frame, text="Generate Factor...", command=self.open_calibrator).pack(fill=tk.X, pady=2)
 
-        g_frame = ttk.Frame(set_frame); g_frame.pack(fill=tk.X, pady=5)
+        g_frame = ttk.Frame(self.set_frame); g_frame.pack(fill=tk.X, pady=5)
         g_frame.columnconfigure(1, weight=1)
         ttk.Label(g_frame, text="CSV Format:").grid(row=0, column=0, sticky="w", pady=2)
         ttk.Combobox(g_frame, textvariable=self.var_csv, values=["USA", "BRA"], width=8, state="readonly").grid(row=0, column=1, sticky="e")
         ttk.Label(g_frame, text="File Extension:").grid(row=1, column=0, sticky="w", pady=2)
-        ttk.Entry(g_frame, textvariable=self.var_ext, width=10).grid(row=1, column=1, sticky="e")
+        self.entry_ext = ttk.Entry(g_frame, textvariable=self.var_ext, width=10, state="readonly")
+        self.entry_ext.grid(row=1, column=1, sticky="e")
+        self.entry_ext.bind("<Button-1>", self.on_extension_click)
         ttk.Label(g_frame, text="Analysis Mode:").grid(row=2, column=0, sticky="w", pady=2)
         ttk.Combobox(g_frame, textvariable=self.var_mode, values=["Brightfield", "Fluorescence"], width=12, state="readonly").grid(row=2, column=1, sticky="e")
         ttk.Label(g_frame, text="Output Color:").grid(row=3, column=0, sticky="w", pady=2)
         ttk.Combobox(g_frame, textvariable=self.var_color, values=["Color", "Grayscale"], width=12, state="readonly").grid(row=3, column=1, sticky="e")
 
-        sb_frame = ttk.Frame(set_frame); sb_frame.pack(fill=tk.X, pady=5)
-        ttk.Checkbutton(sb_frame, text="Scale Bar", variable=self.var_scale_active, command=self.toggle_scale_entry).pack(side=tk.LEFT)
-        self.entry_scale = ttk.Entry(sb_frame, textvariable=self.var_scale_len, width=5)
+        self.sb_frame = ttk.Frame(self.set_frame); self.sb_frame.pack(fill=tk.X, pady=5)
+        self.chk_scale = ttk.Checkbutton(self.sb_frame, text="Scale Bar", variable=self.var_scale_active, command=self.toggle_scale_entry)
+        self.chk_scale.pack(side=tk.LEFT)
+        
+        self.entry_scale = ttk.Entry(self.sb_frame, textvariable=self.var_scale_len, width=5)
         self.entry_scale.pack(side=tk.RIGHT)
-        ttk.Label(sb_frame, text="Size(mm):").pack(side=tk.RIGHT)
+        
+        self.lbl_size_mm = ttk.Label(self.sb_frame, text="Size(mm):")
+        self.lbl_size_mm.pack(side=tk.RIGHT)
 
-        clean_frame = ttk.Frame(set_frame); clean_frame.pack(fill=tk.X, pady=(0, 5))
-        self.chk_clean = ttk.Checkbutton(clean_frame, text="Generate Clean Images", variable=self.var_clean_img)
+        self.clean_frame = ttk.Frame(self.set_frame); self.clean_frame.pack(fill=tk.X, pady=(0, 5))
+        self.chk_clean = ttk.Checkbutton(self.clean_frame, text="Generate Clean Images", variable=self.var_clean_img)
         self.chk_clean.pack(side=tk.LEFT)
 
         ttk.Button(left, text="Load Folder...", command=self.load_folder, style="Accent.TButton").pack(fill=tk.X, pady=5)
@@ -602,6 +1018,57 @@ class CarcinoMeterApp:
 
         self.show_menu()
 
+    def on_extension_click(self, event=None):
+        if not self.var_folder.get():
+            initial_ext = simpledialog.askstring(
+                "Set Extension", 
+                "Enter the target file extension (e.g., jpg, png, tif):",
+                initialvalue=self.var_ext.get()
+            )
+            if initial_ext:
+                clean_ext = initial_ext.replace(".", "").strip()
+                self.entry_ext.config(state="normal")
+                self.var_ext.set(clean_ext)
+                self.entry_ext.config(state="readonly")
+                print(f"Initial extension set to: {clean_ext}")
+            return
+
+        confirm = messagebox.askyesno(
+            "Change Extension", 
+            "Do you want to reload the current folder with a different file extension?"
+        )
+        
+        if confirm:
+            new_ext = simpledialog.askstring(
+                "New Extension", 
+                "Enter the new file extension (e.g., jpg, png, tif):",
+                initialvalue=self.var_ext.get()
+            )
+            
+            if new_ext:
+                clean_ext = new_ext.replace(".", "").strip()
+                self.entry_ext.config(state="normal")
+                self.var_ext.set(clean_ext)
+                self.entry_ext.config(state="readonly")
+                d = self.var_folder.get()
+                print(f"Reloading folder: {d} with new extension: {clean_ext}")
+                self.img_list = sorted(list(Path(d).glob(f"*.{clean_ext}")))
+                
+                if not self.img_list: 
+                    messagebox.showwarning("Warning", f"No images found matching *.{clean_ext} in this folder.")
+                    self.lbl_status.config(text="No images loaded.")
+                else:
+                    print(f"Successfully reloaded {len(self.img_list)} images.")
+                    self.lbl_status.config(text=f"Loaded {len(self.img_list)} images ({clean_ext}).")
+                    
+                if hasattr(self, 'combo_img'):
+                    all_names = [p.name for p in self.img_list]
+                    self.combo_img['values'] = all_names
+                    self.filtered_img_list = all_names
+                    if self.img_list:
+                        self.combo_img.current(0)
+                        self.on_manual_sel()
+
     def toggle_scale_entry(self):
         if self.var_scale_active.get():
             self.entry_scale.config(state='normal')
@@ -609,6 +1076,24 @@ class CarcinoMeterApp:
         else:
             self.entry_scale.config(state='disabled')
             self.chk_clean.config(state='disabled')
+
+    def update_ui_for_mode(self, event=None):
+        selected_mode = self.analysis_mode.get()
+        """
+        Dynamically alters the sidebar options panel interface layout depending on whether mode the user is running.
+        """
+        try:
+            self.show_menu()
+        except Exception as e:
+            print(f"Note: Could not return to menu: {e}")
+        
+        if selected_mode == "Isolated Spheroid (One per image)":
+            self.sb_frame.pack(fill=tk.X, pady=5)
+            self.clean_frame.pack(fill=tk.X, pady=(0, 5))
+            
+        elif selected_mode == "Spheroid Scanning (Multiple per image)":
+            self.sb_frame.pack_forget()
+            self.clean_frame.pack_forget()
 
     def redirect_logging(self):
         h = QueueLogger(self.txt_log, self.log_handle)
@@ -714,15 +1199,17 @@ class CarcinoMeterApp:
         factor = self.get_safe_float(self.var_factor)
         s_bar = self.get_safe_float(self.var_scale_len)
         
-        row, v_img = process_spheroid_image(
+        rows_list, v_img = process_spheroid_image(
             self.processed_img_display, self.current_manual_path.name, factor, out,
             save_output=True, out_color=self.var_color.get().lower(), 
             draw_scale_bar=self.var_scale_active.get(), scale_bar_mm=s_bar,
             save_clean_image=self.var_clean_img.get(),
-            processing_mode="Manual", analysis_mode=self.var_mode.get().lower()
+            processing_mode="Manual", analysis_mode=self.var_mode.get().lower(),
+            ui_mode=self.analysis_mode.get()
         )
         self.display_img(v_img)
-        self.save_csv([row], out, "Manual", csv_format=self.var_csv.get(), folder_name=str(f))
+        
+        self.save_csv(rows_list, out, "Manual", csv_format=self.var_csv.get(), folder_name=str(f))
         print("Manual result saved.")
 
     def run_auto(self): 
@@ -744,6 +1231,14 @@ class CarcinoMeterApp:
         threading.Thread(target=self._thread_auto, args=(settings,), daemon=True).start()
     
     def _thread_auto(self, settings):
+        """
+        Background worker thread tasked with orchestrating the automatic batch processing.
+        Loops through all loaded directory images, processes metrics for each organoid structure 
+        sequentially, updates the main Tkinter GUI progress widgets using thread-safe polling hooks, 
+        and triggers the authenticated database spreadsheet compilation.
+        Args:
+        settings (dict): Configuration mapping containing snapshot values for paths, threshold preferences, active scaling variables, and output formats.
+        """
         print(f"Automatic batch started for folder: {settings['folder']}")
         
         f = Path(settings['folder'])
@@ -756,14 +1251,16 @@ class CarcinoMeterApp:
         for i, p in enumerate(self.img_list):
             img = cv2_imread_unicode(str(p))
             if img is None: continue
-            r, _ = process_spheroid_image(
+            
+            rows_list, _ = process_spheroid_image(
                 img, p.name, factor, out,
                 out_color=settings['color'].lower(),
                 draw_scale_bar=settings['scale_active'], scale_bar_mm=s_bar,
                 save_clean_image=settings['clean_img'],
-                analysis_mode=settings['mode'].lower()
+                analysis_mode=settings['mode'].lower(),
+                ui_mode=self.analysis_mode.get()
             )
-            rows.append(r)
+            rows.extend(rows_list)
             
             self.root.after(0, self._update_prog_gui, i+1)
             
@@ -773,8 +1270,46 @@ class CarcinoMeterApp:
     def _update_prog_gui(self, val):
         self.prog['value'] = val
         self.lbl_prog.config(text=f"{val}/{len(self.img_list)}")
+    
+    def run_security_audit(self):
+        choice_win = tk.Toplevel(self.root)
+        choice_win.title("Data Integrity Auditor")
+        choice_win.geometry("350x150")
+        choice_win.resizable(False, False)
+        choice_win.transient(self.root)
+        choice_win.grab_set()
+        
+        ttk.Label(choice_win, text="Select the cryptographic audit target:", font=("Arial", 10, "bold")).pack(pady=15)
+        
+        btn_frame = ttk.Frame(choice_win)
+        btn_frame.pack(fill=tk.X, padx=20)
+        
+        def choose_csv():
+            choice_win.destroy()
+            file_selected = filedialog.askopenfilename(
+                filetypes=[("CarcinoMeter CSV Report", "*.csv")],
+                title="Select Spreadsheet File to Audit"
+            )
+            if file_selected:
+                result_text = audit_secured_csv_file(file_selected)
+                messagebox.showinfo("Audit Report", result_text)
+                logging.info(f"Spreadsheet audit executed for: {Path(file_selected).name}")
+                
+        def choose_outputs():
+            choice_win.destroy()
+            folder_selected = filedialog.askdirectory(title="Select Output Folder")
+            if folder_selected:
+                result_text = audit_png_image_outputs(folder_selected)
+                messagebox.showinfo("Audit Report", result_text)
+                logging.info(f"Pixel validation audit executed for folder: {Path(folder_selected).name}")
+
+        ttk.Button(btn_frame, text="Audit CSV File", command=choose_csv).pack(side=tk.LEFT, expand=True, padx=5)
+        ttk.Button(btn_frame, text="Audit Image Outputs", command=choose_outputs).pack(side=tk.RIGHT, expand=True, padx=5)
 
     def save_csv(self, rows, out_dir, suffix, csv_format, folder_name):
+        """
+        Merges extracted metrics into analysis files, sorts database data indices, and appends cryptographic headers prior to writing files to disk.
+        """
         name = f"{Path(folder_name).name}_Analysis.csv"
         path = out_dir / name
         sep = ";" if csv_format == "BRA" else ","
@@ -782,31 +1317,56 @@ class CarcinoMeterApp:
         
         if path.exists():
             try:
-                old = pd.read_csv(path, sep=sep, decimal=dec)
+                old = pd.read_csv(path, sep=sep, decimal=dec, comment='#', dtype={"Object_ID": str, "Analysis_Mode": str, "Processing_Type": str})
+                
                 if 'Image' not in old.columns:
                     alt_sep = "," if sep == ";" else ";"
-                    old = pd.read_csv(path, sep=alt_sep, decimal=dec)
+                    old = pd.read_csv(path, sep=alt_sep, decimal=dec, comment='#', dtype={"Object_ID": str, "Analysis_Mode": str, "Processing_Type": str})
                 
                 if 'Image' in old.columns:
                     new = pd.DataFrame(rows)
-                    old.set_index('Image', inplace=True)
-                    new.set_index('Image', inplace=True)
-                    old.update(new)
-                    final = pd.concat([old, new[~new.index.isin(old.index)]]).reset_index()
+                    incoming_images = new['Image'].unique()
+                    old_filtered = old[~old['Image'].isin(incoming_images)]
+                    final = pd.concat([old_filtered, new], ignore_index=True)
                 else:
                     final = pd.concat([old, pd.DataFrame(rows)], ignore_index=True)
-            except Exception:
-                 final = pd.DataFrame(rows)
+            except Exception as e:
+                print(f"Error reading CSV: {e}")
+                final = pd.DataFrame(rows)
         else:
             final = pd.DataFrame(rows)
         
-        cols = ["Image", "Processing_Mode", "Area_px", "Area_mm2", "Diameter_px", "Diameter_mm", "Perimeter_px", "Perimeter_mm", "Convex_Hull_px", "Convex_Hull_mm", "Height_px", "Height_mm", "Width_px", "Width_mm", "Circularity", "Aspect_Ratio"]
+        if 'Image' in final.columns and not final.empty:
+            if 'Object_ID' in final.columns:
+                final.sort_values(by=['Image', 'Object_ID'], inplace=True, ascending=[True, True])
+            else:
+                final.sort_values(by=['Image'], inplace=True, ascending=True)
+            final.reset_index(drop=True, inplace=True)
+
+        cols = [
+            "Image", "Analysis_Mode", "Processing_Type", "Object_ID",
+            "Area_px", "Area_mm2", "Diameter_px", "Diameter_mm", "Perimeter_px", "Perimeter_mm", 
+            "Sm_Perimeter_px", "Sm_Perimeter_mm", "Height_px", "Height_mm", "Width_px", "Width_mm", 
+            "Circularity", "Aspect_Ratio"
+        ]
         c_valid = [c for c in cols if c in final.columns]
         final = final[c_valid]
         
         try:
-            final.to_csv(path, index=False, sep=sep, decimal=dec, encoding='utf-8')
+            csv_content = final.to_csv(index=False, sep=sep, decimal=dec, encoding='utf-8').strip()
+            data_signature = hashlib.sha256(csv_content.encode('utf-8')).hexdigest()
+            timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            metadata_headers = (
+                f"# Software: CarcinoMeter v{version}\n"
+                f"# Source: Laboratorio de Inflamacao UFRJ\n"
+                f"# Authenticated Batch Data: Processed on {timestamp} | Total Records: {len(final)}\n"
+                f"# DigitalSeal: {data_signature}\n"
+            )
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(metadata_headers + csv_content + "\n")
+                
             print(f"CSV Saved: {name}")
+            
         except PermissionError:
             print(f"ERROR saving CSV: Could not save data to {name}.\nPlease ensure the CSV file is NOT open in Excel.\n")
             self.root.after(0, lambda: messagebox.showerror("File Access Error", f"Could not save data to {name}.\n\nPlease ensure the CSV file is NOT open in Excel."))
@@ -817,7 +1377,7 @@ if __name__ == "__main__":
     root = tk.Tk()
     root.withdraw()
     style = None
-    
+
     try:
         from ttkthemes import ThemedStyle
         style = ThemedStyle(root)
