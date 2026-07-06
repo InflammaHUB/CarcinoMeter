@@ -725,7 +725,7 @@ class CalibrationWindow(tk.Toplevel):
             
             if lines is not None:
                 for line_vec in lines:
-                    x1, y1, x2, y2 = line_vec[0]
+                    x1, y1, x2, y2 = line_vec.flatten()
                     if abs(y2 - y1) < abs(x2 - x1) * 0.15:
                         length = np.sqrt((x2 - x1)**2 + (y2 - y1)**2)
                         if length > max_len:
