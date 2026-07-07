@@ -1,8 +1,5 @@
 name: Build and Release CarcinoMeter
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true # Updates the runner engine to the latest version
-
 on:
   workflow_dispatch:
     inputs:
@@ -18,7 +15,6 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
@@ -35,6 +31,7 @@ jobs:
         if [ "$RUNNER_OS" == "Linux" ]; then
           sudo apt-get update && sudo apt-get install -y python3-tk libtk8.6
         elif [ "$RUNNER_OS" == "macOS" ]; then
+          export HOMEBREW_NO_REQUIRE_TAP_TRUST=1
           brew install python-tk
         fi
 
@@ -45,21 +42,21 @@ jobs:
     - name: Compile Windows
       if: matrix.os == 'windows-latest'
       run: |
-        python -m nuitka --standalone --onefile --enable-plugin=tk-inter --windows-console-mode=disable --windows-icon-from-ico=icon.ico --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --windows-company-name="InflammaHUB (IBCCF/UFRJ)" --windows-product-name="CarcinoMeter" --windows-file-version=1.0.0.0 --windows-product-version=1.0.0.0 --assume-yes-for-downloads CarcinoMeter_v1.py
+        python -m nuitka --standalone --onefile --lto=yes --enable-plugin=tk-inter --enable-plugin=numpy --enable-plugin=anti-bloat --windows-console-mode=disable --windows-icon-from-ico=icon.ico --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --windows-company-name="InflammaHUB (IBCCF/UFRJ)" --windows-product-name="CarcinoMeter" --windows-file-version=1.0.0.0 --windows-product-version=1.0.0.0 --assume-yes-for-downloads CarcinoMeter_v1.py
         mv CarcinoMeter_v1.exe CarcinoMeter_Windows.exe
-        
+            
     # LINUX BUILD
     - name: Compile Linux
       if: matrix.os == 'ubuntu-latest'
       run: |
-        python -m nuitka --standalone --onefile --enable-plugin=tk-inter --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_v1.py
+        python -m nuitka --standalone --onefile --lto=yes --enable-plugin=tk-inter --enable-plugin=numpy --enable-plugin=anti-bloat --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_v1.py
         mv CarcinoMeter_v1.bin CarcinoMeter_Linux.bin
 
     # MACOS BUILD
     - name: Compile macOS
       if: matrix.os == 'macos-latest'
       run: |
-        python -m nuitka --standalone --onefile --enable-plugin=tk-inter --macos-create-app-bundle --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_v1.py
+        python -m nuitka --standalone --onefile --lto=yes --enable-plugin=tk-inter --enable-plugin=numpy --enable-plugin=anti-bloat --macos-create-app-bundle --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_v1.py
         zip -r CarcinoMeter_MacOS.zip CarcinoMeter_v1.app
 
     - name: Upload Artifacts
