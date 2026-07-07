@@ -52,7 +52,6 @@ For every image processed, CarcinoMeter generates a \_quantified.png output. Bel
 </div>
 
 CarcinoMeter can also handle multiple structures within the same image in Spheroid Scanning mode.
-colocar aqui a imagem de varios esferoides analisados ao mesmo tempo
 
 ### **4\. Processing Details**
 
@@ -61,7 +60,7 @@ The software also exports a \_detail.png file, allowing researchers to inspect t
 <div align="center">
 <img src="assets/test_sample_2_detail.png" alt="Processing Details - Round" width="400">
 <img src="assets/test_sample_1_detail.png" alt="Processing Details - Irregular" width="400">
-colocar aqui o processamento de varias ao mesmo tempo
+
 </div>
 
 ### **5\. Manual Processing Mode**
