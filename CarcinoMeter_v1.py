@@ -11,10 +11,6 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from ttkthemes import ThemedTk 
 from PIL import Image, ImageTk, PngImagePlugin  
-import matplotlib
-# Force 'Agg' backend: This is CRITICAL for thread safety.
-matplotlib.use('Agg') 
-import matplotlib.pyplot as plt
 import os
 import sys
 import cv2
@@ -25,6 +21,7 @@ import pyperclip
 from pathlib import Path
 import threading
 import queue
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import logging
 import hashlib
 import getpass
@@ -281,9 +278,11 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
     Returns:
         tuple: A list of dicts containing all morphometric data rows and the annotated validation image.
     """
+    log_buffer = []
+
     if save_output:
-        print("_" * 44) 
-        print(f"Processing: {file_origin}")
+        log_buffer.append("_" * 44) 
+        log_buffer.append(f"Processing: {file_origin}")
 
     gray_sphe = cv2.cvtColor(img_origin, cv2.COLOR_BGR2GRAY)
     blur_sphe = cv2.bilateralFilter(gray_sphe, 9, 75, 75)
@@ -350,25 +349,25 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
             height_px = min(w_rect, h_rect)
             
             aspect_ratio = height_px / width_px if width_px > 0 else 0
-            epsilon = 0.003 * perimeter_px
+            epsilon = 0.004 * perimeter_px
             smooth_contour = cv2.approxPolyDP(single_sphe, epsilon, True)
             smooth_perimeter_px = cv2.arcLength(smooth_contour, True)
             circularity = (4 * np.pi * area_px) / (smooth_perimeter_px ** 2) if smooth_perimeter_px > 0 else 0
 
-            print("Organoid detected:")
+            log_buffer.append("Organoid detected:")
             if mm_per_pixel > 0:
-                print(f"   Area: {area_px * (mm_per_pixel**2):.2f} mm²")
-                print(f"   Diameter: {diam_px * mm_per_pixel:.2f} mm")
-                print(f"   Perimeter (Real | Smooth): {perimeter_px * mm_per_pixel:.2f} | {smooth_perimeter_px * mm_per_pixel:.2f} mm")
-                print(f"   Height (min) | Width (max) : {height_px * mm_per_pixel:.2f} | {width_px * mm_per_pixel:.2f} mm")
+                log_buffer.append(f"   Area: {area_px * (mm_per_pixel**2):.2f} mm²")
+                log_buffer.append(f"   Diameter: {diam_px * mm_per_pixel:.2f} mm")
+                log_buffer.append(f"   Perimeter (Real | Smooth): {perimeter_px * mm_per_pixel:.2f} | {smooth_perimeter_px * mm_per_pixel:.2f} mm")
+                log_buffer.append(f"   Height (min) | Width (max) : {height_px * mm_per_pixel:.2f} | {width_px * mm_per_pixel:.2f} mm")
             else:
-                print(f"   Area: {area_px:.0f} px²")
-                print(f"   Diameter: {diam_px:.2f} px")
-                print(f"   Perimeter (Real | Smooth): {perimeter_px:.2f} | {smooth_perimeter_px:.2f} px")
-                print(f"   Height (min) | Width (max) : {height_px:.2f} | {width_px:.2f} px")
+                log_buffer.append(f"   Area: {area_px:.0f} px²")
+                log_buffer.append(f"   Diameter: {diam_px:.2f} px")
+                log_buffer.append(f"   Perimeter (Real | Smooth): {perimeter_px:.2f} | {smooth_perimeter_px:.2f} px")
+                log_buffer.append(f"   Height (min) | Width (max) : {height_px:.2f} | {width_px:.2f} px")
                 
-            print(f"   Circularity (Smooth-based): {circularity:.2f}")
-            print(f"   Aspect Ratio: {aspect_ratio:.2f}")
+            log_buffer.append(f"   Circularity (Smooth-based): {circularity:.2f}")
+            log_buffer.append(f"   Aspect Ratio: {aspect_ratio:.2f}")
 
             for img in [visual_img, contour_img]:
                 cv2.drawContours(img, [single_sphe], -1, (255, 255, 0), 2) 
@@ -454,12 +453,12 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
                     cv2.putText(clean_img, text_bar, (30 + (bar_px - tw) // 2, ch_clean - 45 + th + 5), font, 0.6, (169,169,169), 4)
                     cv2.putText(clean_img, text_bar, (30 + (bar_px - tw) // 2, ch_clean - 45 + th + 5), font, 0.6, (0,0,0), 3)
         else:
-            if save_output: print("No organoid detected.")
+            if save_output: log_buffer.append("No organoid detected.")
             rows_list.append({"Image": file_origin, "Analysis_Mode": ui_mode, "Object_ID": "None", "Processing_Mode": processing_mode, "Area_px": 0})
 
     elif ui_mode == "Spheroid Scanning (Multiple per image)":
         if sphe_found:
-            print(f"Scanning detected {len(sphe_found)} valid organoids:")
+            if save_output: log_buffer.append(f"Scanning detected {len(sphe_found)} valid organoids:")
             font = cv2.FONT_HERSHEY_SIMPLEX
             
             for idx, cnt in enumerate(sphe_found):
@@ -519,7 +518,7 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
                 row_result["Aspect_Ratio"] = aspect_ratio
                 rows_list.append(row_result)
         else:
-            if save_output: print("No organoids detected in scanning.")
+            if save_output: log_buffer.append("No organoids detected in scanning.")
             rows_list.append({"Image": file_origin, "Analysis_Mode": ui_mode, "Object_ID": "None", "Processing_Mode": processing_mode, "Area_px": 0})
 
     if out_color.lower() in ["bw", "grayscale", "greyscale"]:
@@ -529,20 +528,36 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
 
     if save_output and output_base_dir:
         name_base = os.path.splitext(file_origin)[0]
-        fig, axs = plt.subplots(1, 3, figsize=(12, 4))
-        axs[0].imshow(cv2.cvtColor(img_origin, cv2.COLOR_BGR2RGB)); axs[0].set_title("Original"); axs[0].axis('off')
-        axs[1].imshow(thresh_sphe, cmap='gray'); axs[1].set_title("Threshold"); axs[1].axis('off')
-        if out_color.lower() in ["bw", "grayscale"]:
-            axs[2].imshow(contour_img, cmap='gray')
+        img1 = img_origin.copy()
+        img2 = cv2.cvtColor(thresh_sphe, cv2.COLOR_GRAY2BGR)
+        if len(contour_img.shape) == 2:
+            img3 = cv2.cvtColor(contour_img, cv2.COLOR_GRAY2BGR)
         else:
-            axs[2].imshow(cv2.cvtColor(contour_img, cv2.COLOR_BGR2RGB))
-        axs[2].set_title("Validation"); axs[2].axis('off')
-        plt.tight_layout()
-        
+            img3 = contour_img.copy()
+
+        def detail_font_style(img, title):
+            h, w = img.shape[:2]
+            font = cv2.FONT_HERSHEY_DUPLEX
+            font_scale = max(0.8, w / 800.0)
+            thickness = max(2, int(font_scale * 2.5))
+            (tw, th), _ = cv2.getTextSize(title, font, font_scale, thickness)
+            top_border = int(th * 3.5)
+            margin = max(5, int(w * 0.015))
+            bordered = cv2.copyMakeBorder(img, top_border, margin, margin, margin, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+            text_x = margin + (w - tw) // 2
+            text_y = int((top_border + th) / 2)
+            cv2.putText(bordered, title, (text_x, text_y), font, font_scale, (0, 0, 0), thickness, cv2.LINE_AA)
+            
+            return bordered
+
+        img1_fmt = detail_font_style(img1, "Original")
+        img2_fmt = detail_font_style(img2, "Threshold")
+        img3_fmt = detail_font_style(img3, "Validation")
+
+        detail_matrix = cv2.hconcat([img1_fmt, img2_fmt, img3_fmt])
         detail_full_path = os.path.join(output_base_dir, f"{name_base}_detail.png")
-        plt.savefig(detail_full_path, bbox_inches='tight', dpi=150)
-        plt.close(fig)
-        inject_png_metadata(detail_full_path, "Spheroid quantification processing run summary subplots matrix report.")
+        cv2_imwrite_unicode(detail_full_path, detail_matrix)
+        inject_png_metadata(detail_full_path, "Spheroid analysis summary report (Original, Threshold, and Validation).")
 
         quant_full_path = os.path.join(output_base_dir, f"{name_base}_quantified.png")
         cv2_imwrite_unicode(quant_full_path, visual_img)
@@ -553,7 +568,10 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
         if scale_drawn and save_clean_image and ui_mode == "Isolated Spheroid (One per image)": 
             clean_full_path = os.path.join(output_base_dir, f"{name_base}_clean.png")
             cv2_imwrite_unicode(clean_full_path, clean_img)
-            inject_png_metadata(clean_full_path, "Clean isolated spheroid crop window segment with anchored scale bar.")
+            inject_png_metadata(clean_full_path, "Clean isolated spheroid segment with anchored scale bar.")
+
+    if save_output and log_buffer:
+        print("\n".join(log_buffer))
 
     return rows_list, visual_img
 
@@ -1015,6 +1033,8 @@ class CarcinoMeterApp:
         self.sl_con = ttk.Scale(sl_fr, from_=0.1, to=3.0, command=self.update_manual); self.sl_con.set(1.0); self.sl_con.grid(row=1, column=1, sticky="ew", padx=5)
         sl_fr.columnconfigure(1, weight=1)
         ttk.Button(m_bot, text="Measure", command=self.measure_manual, style="Accent.TButton").pack(side=tk.RIGHT, padx=10)
+        self.var_factor.trace_add("write", self._check_factor_state)
+        self._check_factor_state()
 
         self.show_menu()
 
@@ -1076,6 +1096,15 @@ class CarcinoMeterApp:
         else:
             self.entry_scale.config(state='disabled')
             self.chk_clean.config(state='disabled')
+    
+    def _check_factor_state(self, *args):
+        factor = self.get_safe_float(self.var_factor)
+        if factor <= 0.0:
+            self.chk_scale.config(state=tk.DISABLED)
+            self.var_scale_active.set(False)
+            self.toggle_scale_entry()
+        else:
+            self.chk_scale.config(state=tk.NORMAL)
 
     def update_ui_for_mode(self, event=None):
         selected_mode = self.analysis_mode.get()
@@ -1221,7 +1250,8 @@ class CarcinoMeterApp:
             'scale_len': self.get_safe_float(self.var_scale_len),
             'scale_active': self.var_scale_active.get(),
             'clean_img': self.var_clean_img.get(),
-            'csv_format': self.var_csv.get()
+            'csv_format': self.var_csv.get(),
+            'ui_mode': self.analysis_mode.get()
         }
         
         self.prog['maximum'] = len(self.img_list)
@@ -1233,9 +1263,9 @@ class CarcinoMeterApp:
     def _thread_auto(self, settings):
         """
         Background worker thread tasked with orchestrating the automatic batch processing.
-        Loops through all loaded directory images, processes metrics for each organoid structure 
-        sequentially, updates the main Tkinter GUI progress widgets using thread-safe polling hooks, 
-        and triggers the authenticated database spreadsheet compilation.
+        Loops through all loaded directory images, processes metrics for each organoid structure,
+        updates the main Tkinter GUI progress widgets using thread-safe polling hooks, and triggers 
+        the authenticated database spreadsheet compilation.
         Args:
         settings (dict): Configuration mapping containing snapshot values for paths, threshold preferences, active scaling variables, and output formats.
         """
@@ -1244,25 +1274,48 @@ class CarcinoMeterApp:
         f = Path(settings['folder'])
         out = f / f"{f.name}_CarcinoMeter"
         os.makedirs(out, exist_ok=True)
+        
         rows = []
         factor = settings['factor']
         s_bar = settings['scale_len']
 
-        for i, p in enumerate(self.img_list):
+        def process_single_image(p):
             img = cv2_imread_unicode(str(p))
-            if img is None: continue
-            
+            if img is None: 
+                return []
             rows_list, _ = process_spheroid_image(
                 img, p.name, factor, out,
                 out_color=settings['color'].lower(),
-                draw_scale_bar=settings['scale_active'], scale_bar_mm=s_bar,
+                draw_scale_bar=settings['scale_active'], 
+                scale_bar_mm=s_bar,
                 save_clean_image=settings['clean_img'],
                 analysis_mode=settings['mode'].lower(),
-                ui_mode=self.analysis_mode.get()
+                ui_mode=settings['ui_mode']
             )
-            rows.extend(rows_list)
+            return rows_list
+
+        completed = 0
+
+        cores_count = os.cpu_count()
+        if cores_count is None or cores_count <= 1:
+            allocated_cores = 1
+        elif cores_count > 4:
+            allocated_cores = 4
+        else:
+            allocated_cores = 2
+        with ThreadPoolExecutor(max_workers=allocated_cores) as executor:
+            processing_queue = {executor.submit(process_single_image, p): p for p in self.img_list}
             
-            self.root.after(0, self._update_prog_gui, i+1)
+            for queue_next in as_completed(processing_queue):
+                try:
+                    queue_result = queue_next.result()
+                    if queue_result:
+                        rows.extend(queue_result)
+                except Exception as e:
+                    print(f"Error processing image: {e}")
+                
+                completed += 1
+                self.root.after(0, self._update_prog_gui, completed)
             
         self.save_csv(rows, out, "Auto", csv_format=settings['csv_format'], folder_name=settings['folder'])
         self.root.after(0, lambda: messagebox.showinfo("Done", "Batch complete."))
