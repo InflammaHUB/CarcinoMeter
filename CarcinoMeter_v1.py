@@ -30,7 +30,7 @@ from datetime import datetime
 # =============================================================================
 # 2. GLOBAL VARIABLES
 # =============================================================================
-version = '1.0.0'
+version = '1.0.a1'
 
 # =============================================================================
 # 3. UTILITY FUNCTIONS
@@ -151,7 +151,7 @@ def audit_secured_csv_file(csv_path):
         str: A report message confirming file authenticity or detailing a security violation.
     """
     try:
-        with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        with open(csv_path, "r", encoding="utf-8-sig", newline="") as f:
             lines = f.readlines()
         saved_signature = None
         data_lines = []
@@ -225,6 +225,10 @@ class QueueLogger(logging.Handler):
         self.file_handle = file_handle
         self.log_queue = queue.Queue()
         self.text_widget.after(100, self.process_queue)
+        self.abort_requested = False
+        self.is_running = False
+        self.btn_start = None
+        self.btn_back_auto = None
 
     def emit(self, record):
         log_entry = self.format(record).strip()
@@ -823,7 +827,7 @@ class CalibrationWindow(tk.Toplevel):
         p1 = (int(self.start[0]), int(self.start[1]))
         p2 = (int(self.end[0]), int(self.end[1]))
         cali_out = self.img_data.copy()
-        cv2.line(cali_out, p1, p2, (0, 0, 255), 2)
+        cv2.line(cali_out, p1, p2, (0, 0, 255), 8)
         font = cv2.FONT_HERSHEY_SIMPLEX
         def draw_txt(img, txt, pos):
             cv2.putText(img, txt, pos, font, 1.5, (0, 0, 0), 6)
@@ -1012,8 +1016,10 @@ class CarcinoMeterApp:
         ttk.Label(self.f_auto_center, text="Automatic Batch", font=("Arial", 14)).pack(pady=20)
         self.prog = ttk.Progressbar(self.f_auto_center, length=400, mode='determinate'); self.prog.pack(pady=20)
         self.lbl_prog = ttk.Label(self.f_auto_center, text="Ready"); self.lbl_prog.pack()
-        ttk.Button(self.f_auto_center, text="Start", command=self.run_auto, style="Accent.TButton").pack(pady=20)
-        ttk.Button(self.f_auto_center, text="Back", command=self.show_menu).pack()
+        self.btn_start = ttk.Button(self.f_auto_center, text="Start", command=self.run_auto, style="Accent.TButton")
+        self.btn_start.pack(pady=20)
+        self.btn_back_auto = ttk.Button(self.f_auto_center, text="Back", command=self.handle_auto_back)
+        self.btn_back_auto.pack()
 
         m_top = ttk.Frame(self.f_manual); m_top.pack(fill=tk.X)
         ttk.Label(m_top, text="Search Image:").pack(side=tk.LEFT)
@@ -1140,6 +1146,16 @@ class CarcinoMeterApp:
         self.f_menu.place_forget()
         self.f_auto.pack(fill=tk.BOTH, expand=True)
         self.lbl_prog.config(text=f"Ready ({len(self.img_list)} images)")
+
+    def handle_auto_back(self):
+        if not hasattr(self, 'is_running'): self.is_running = False
+        if not hasattr(self, 'abort_requested'): self.abort_requested = False
+        if self.is_running:
+            print("\nOperation aborted by the user. Stopping processing...")
+            self.abort_requested = True
+            self.lbl_prog.config(text="Aborting...")
+        else:
+            self.show_menu()
         
     def show_manual(self):
         if not self.img_list: 
@@ -1242,6 +1258,16 @@ class CarcinoMeterApp:
         print("Manual result saved.")
 
     def run_auto(self): 
+        if not hasattr(self, 'is_running'): self.is_running = False
+        if not hasattr(self, 'abort_requested'): self.abort_requested = False
+        if self.is_running:
+            return
+            
+        self.is_running = True
+        self.abort_requested = False
+        self.btn_start.config(state=tk.DISABLED)
+        print("Batch processing initiated.")
+        
         settings = {
             'folder': self.var_folder.get(),
             'mode': self.var_mode.get(),
@@ -1280,20 +1306,25 @@ class CarcinoMeterApp:
         s_bar = settings['scale_len']
 
         def process_single_image(p):
-            img = cv2_imread_unicode(str(p))
-            if img is None: 
+            if self.abort_requested:
                 return []
-            rows_list, _ = process_spheroid_image(
-                img, p.name, factor, out,
-                out_color=settings['color'].lower(),
-                draw_scale_bar=settings['scale_active'], 
-                scale_bar_mm=s_bar,
-                save_clean_image=settings['clean_img'],
-                analysis_mode=settings['mode'].lower(),
-                ui_mode=settings['ui_mode']
-            )
-            return rows_list
-
+            try:
+                img = cv2_imread_unicode(str(p))
+                if img is None: 
+                    return []
+                rows_list, _ = process_spheroid_image(
+                    img, p.name, factor, out,
+                    out_color=settings['color'].lower(),
+                    draw_scale_bar=settings['scale_active'], 
+                    scale_bar_mm=s_bar,
+                    save_clean_image=settings['clean_img'],
+                    analysis_mode=settings['mode'].lower(),
+                    ui_mode=settings['ui_mode']
+                )
+                return rows_list
+            except Exception as e:
+                print(f"Internal error processing {p.name}: {e}")
+                return []
         completed = 0
 
         cores_count = os.cpu_count()
@@ -1307,18 +1338,26 @@ class CarcinoMeterApp:
             processing_queue = {executor.submit(process_single_image, p): p for p in self.img_list}
             
             for queue_next in as_completed(processing_queue):
+                if self.abort_requested:
+                    break
+                    
                 try:
                     queue_result = queue_next.result()
                     if queue_result:
                         rows.extend(queue_result)
                 except Exception as e:
-                    print(f"Error processing image: {e}")
+                    print(f"Error gathering result: {e}")
                 
                 completed += 1
                 self.root.after(0, self._update_prog_gui, completed)
             
         self.save_csv(rows, out, "Auto", csv_format=settings['csv_format'], folder_name=settings['folder'])
-        self.root.after(0, lambda: messagebox.showinfo("Done", "Batch complete."))
+        self.is_running = False
+        self.root.after(0, lambda: self.btn_start.config(state=tk.NORMAL))
+        if self.abort_requested:
+            self.root.after(0, self.show_menu)
+        else:
+            self.root.after(0, lambda: messagebox.showinfo("Done", "Batch complete."))
 
     def _update_prog_gui(self, val):
         self.prog['value'] = val
@@ -1370,11 +1409,16 @@ class CarcinoMeterApp:
         
         if path.exists():
             try:
-                old = pd.read_csv(path, sep=sep, decimal=dec, comment='#', dtype={"Object_ID": str, "Analysis_Mode": str, "Processing_Type": str})
+                # O comment='#' ignora as linhas de metadados ao ler o arquivo antigo[cite: 1]
+                old = pd.read_csv(path, sep=sep, decimal=dec, comment='#', 
+                                  encoding='utf-8', encoding_errors='replace',
+                                  dtype={"Object_ID": str, "Analysis_Mode": str, "Processing_Type": str})
                 
                 if 'Image' not in old.columns:
                     alt_sep = "," if sep == ";" else ";"
-                    old = pd.read_csv(path, sep=alt_sep, decimal=dec, comment='#', dtype={"Object_ID": str, "Analysis_Mode": str, "Processing_Type": str})
+                    old = pd.read_csv(path, sep=alt_sep, decimal=dec, comment='#', 
+                                      encoding='utf-8', encoding_errors='replace',
+                                      dtype={"Object_ID": str, "Analysis_Mode": str, "Processing_Type": str})
                 
                 if 'Image' in old.columns:
                     new = pd.DataFrame(rows)
@@ -1405,17 +1449,24 @@ class CarcinoMeterApp:
         c_valid = [c for c in cols if c in final.columns]
         final = final[c_valid]
         
+        num_cols = final.select_dtypes(include=[np.number]).columns
+        for col in num_cols:
+            # Garante que valores nulos não quebrem a formatação
+            final[col] = final[col].apply(lambda x: f"{x:.5f}".replace('.', dec) if pd.notnull(x) else "")
+
         try:
-            csv_content = final.to_csv(index=False, sep=sep, decimal=dec, encoding='utf-8').strip()
+            csv_content = final.to_csv(index=False, sep=sep, decimal=dec, encoding='utf-8-sig').strip()
             data_signature = hashlib.sha256(csv_content.encode('utf-8')).hexdigest()
             timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            
             metadata_headers = (
                 f"# Software: CarcinoMeter v{version}\n"
                 f"# Source: Laboratorio de Inflamacao UFRJ\n"
                 f"# Authenticated Batch Data: Processed on {timestamp} | Total Records: {len(final)}\n"
                 f"# DigitalSeal: {data_signature}\n"
             )
-            with open(path, "w", encoding="utf-8", newline="") as f:
+            
+            with open(path, "w", encoding="utf-8-sig", newline="") as f:
                 f.write(metadata_headers + csv_content + "\n")
                 
             print(f"CSV Saved: {name}")

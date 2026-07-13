@@ -405,7 +405,7 @@
 
                             <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
                                 <h3 class="text-xl font-bold mb-3">Step 2: Load Folder</h3>
-                                <p>Click the <strong>Load Folder...</strong> button on the left panel to select the directory containing your images. The program will scan the folder for the file extension you specified.</p>
+                                <p>Click the <strong>Load Folder...</strong> button on the left panel to select the directory containing your images. The program will scan the folder for the file extension you specified.<strong> It is highly recommended to choose a local folder on the computer instead of online drives to avoid potential read and write errors caused by cloud synchronization.</strong></p>
                             </div>
 
                             <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
@@ -523,14 +523,14 @@
                     <section id="audit" class="mb-8">
                         <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">5. Cryptography & Auditing</h2>
                         <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm text-base md:text-lg leading-relaxed space-y-4">
-                            <p>CarcinoMeter now includes a built-in <strong>Data Integrity Auditor</strong> to protect your research from accidental or malicious alterations.</p>
+                            <p>CarcinoMeter includes a built-in <strong>Data Integrity Auditor</strong> to protect your research from accidental or malicious alterations.</p>
                             
                             <ul class="list-disc list-outside pl-5 space-y-3">
                                 <li>
                                     <strong class="font-semibold text-slate-900">Image Protection:</strong> Every generated image (Quantified, Detail, Clean, and Calibrated) receives an invisible cryptographic metadata seal (<code>DigitalSeal</code>). This is a unique SHA-256 hash calculated directly from the image's raw pixels at the moment of generation.
                                 </li>
                                 <li>
-                                    <strong class="font-semibold text-slate-900">CSV Protection:</strong> Your final output CSV spreadsheet includes a <code># DigitalSeal:</code> header, which contains a SHA-256 hash validating the integrity of all your measurement rows.
+                                    <strong class="font-semibold text-slate-900">CSV Protection:</strong> Your final output images and CSV spreadsheet includes a <code>DigitalSeal</code> which contains a SHA-256 hash validating the integrity of all your measurements.
                                 </li>
                                 <li>
                                     <strong class="font-semibold text-slate-900">How to Audit:</strong> Click the <strong>Audit</strong> button in the left panel menu. You can select either your CSV report or a folder containing output images. The software will recalculate the data hashes and compare them with the embedded seals, explicitly warning you if any spreadsheet value or image pixel has been tampered with post-analysis!
@@ -555,9 +555,35 @@
                     <section class="mb-8">
                         <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">Program Changelog</h2>
                         <div class="space-y-8">
-                            
+                
                             <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
-                                <h3 class="text-xl font-bold text-slate-900">Version: 1.0.0 <span class="text-base font-normal text-slate-600 ml-2">(Release)</span></h3>
+                                <h3 class="text-xl font-bold text-slate-900">Version: 1.0.a1</span></h3>
+                                <ul class="list-disc list-outside pl-6 mt-4 space-y-3">
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">UI/UX Enhancements</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Implemented a safety interface lock during Automatic Batch Analysis to prevent accidental multiple clicks.</li>
+                                            <li>Enhanced "Back" button functionality to serve as a secure processing abort mechanism.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Data Compatibility</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Overhauled the CSV output generator to prevent encoding discrepancies.</li>
+                                            <li>Implemented 5-decimal limit to block auto-formatting bugs across external spreadsheet suites.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Calibration Adjustments</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Quadrupled the drawing pixel thickness (from 2px to 8px) of the overlay indicator line.</li>
+                                        </ul>
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                                <h3 class="text-xl font-bold text-slate-900">Version: 1.0.0 <span class="text-base font-normal text-slate-600 ml-2">(GitHub Release)</span></h3>
                                 <ul class="list-disc list-outside pl-6 mt-4 space-y-3">
                                     <li>
                                         <strong class="font-semibold text-slate-800">Official Release - CarcinoMeter v1.0</strong><br>
