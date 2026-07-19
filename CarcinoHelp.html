@@ -154,7 +154,8 @@
             height: 100vh;
             overflow-y: auto;
             flex-shrink: 0;
-            transition: transform 0.3s ease;
+            display: flex;
+            flex-direction: column;
         }
         .sidebar-header {
             padding: 1.5rem 1.25rem;
@@ -171,6 +172,12 @@
             display: flex;
             flex-direction: column;
             gap: 0.75rem;
+            flex: 1;
+        }
+        .sidebar-footer {
+            margin-top: auto;
+            padding-top: 1.5rem;
+            border-top: 1px solid #e5e7eb;
         }
         .sidebar-link {
             display: block;
@@ -207,7 +214,6 @@
                 position: fixed;
                 left: 0;
                 z-index: 40;
-                transform: translateX(-100%);
                 box-shadow: 4px 0 15px rgba(0,0,0,0.05);
             }
             .sidebar.open {
@@ -256,13 +262,10 @@
 <body class="font-sans bg-gray-50 text-slate-800">
 
     <div class="layout-wrapper">
-        <!-- Retractable Sidebar -->
+        <!-- Sidebar -->
         <aside id="sidebar" class="sidebar">
             <div class="sidebar-header">
                 <span>Contents</span>
-                <button onclick="toggleSidebar()" class="md:hidden" style="background:none; border:none; color:#64748b; cursor:pointer;">
-                    <svg style="width:24px; height:24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
             </div>
             <nav class="sidebar-nav">
                 <a href="#intro" class="sidebar-link" onclick="toggleSidebarMobile()">1. What is CarcinoMeter?</a>
@@ -271,6 +274,14 @@
                 <a href="#output" class="sidebar-link" onclick="toggleSidebarMobile()">4. Understanding Outputs</a>
                 <a href="#audit" class="sidebar-link" onclick="toggleSidebarMobile()">5. Cryptography & Auditing</a>
                 <a href="#logs" class="sidebar-link" onclick="toggleSidebarMobile()">6. Log Files</a>
+                <div class="sidebar-footer">
+                    <a href="https://github.com/InflammaHUB/CarcinoMeter" target="_blank" class="sidebar-link" style="color: #dc2626;">
+                        <span class="flex items-center space-x-1">
+                            <span>View GitHub Project</span>
+                            <span>&rarr;</span>
+                        </span>
+                    </a>
+                </div>
             </nav>
         </aside>
 
@@ -555,7 +566,29 @@
                     <section class="mb-8">
                         <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">Program Changelog</h2>
                         <div class="space-y-8">
-                
+                            
+                            <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm mb-6">
+                                <h3 class="text-xl font-bold text-slate-900">Version: 1.0.a2</span></h3>
+                                <ul class="list-disc list-outside pl-6 mt-4 space-y-3">
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Feature Updates</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Integrated clickable version update link directly into the application header.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Cross-Platform Compatibility (Linux & macOS)</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Added compatibility for older macOS versions.</li>
+                                            <li>Standardized action button sizes to prevent text clipping in Linux desktop environments.</li>
+                                            <li>Overhauled directory scanning to handle case-sensitive extensions.</li>
+                                            <li>Expanded image selector filtering to properly recognize all supported formats on UNIX systems.</li>
+                                            <li>Implemented a fallback mechanism for clipboard operations when system clipboard utilities are missing.</li>
+                                        </ul>
+                                    </li>
+                                </ul>
+                            </div>
+
                             <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
                                 <h3 class="text-xl font-bold text-slate-900">Version: 1.0.a1</span></h3>
                                 <ul class="list-disc list-outside pl-6 mt-4 space-y-3">
