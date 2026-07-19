@@ -30,7 +30,7 @@ from datetime import datetime
 # =============================================================================
 # 2. GLOBAL VARIABLES
 # =============================================================================
-version = '1.0.a1'
+version = '1.0.a2'
 
 # =============================================================================
 # 3. UTILITY FUNCTIONS
@@ -648,7 +648,11 @@ class CalibrationWindow(tk.Toplevel):
         self.display()
 
     def load_image(self):
-        path = filedialog.askopenfilename(filetypes=[("Images", "*.png;*.jpg;*.jpeg;*.tif;*.tiff;*.bmp")])
+        path = filedialog.askopenfilename(filetypes=[
+            ("Images (*.png, *.jpg, *.jpeg, *.tif, *.tiff, *.bmp)", 
+             (".png", ".PNG", ".jpg", ".JPG", ".jpeg", ".JPEG", ".tif", ".TIF", ".tiff", ".TIFF", ".bmp", ".BMP")),
+            ("All Files", "*.*")
+        ])
         if path:
             self.img_path = path
             self.img_data = cv2_imread_unicode(path)
@@ -805,14 +809,24 @@ class CalibrationWindow(tk.Toplevel):
             dist_real_px = np.sqrt((p2[0] - p1[0])**2 + (p2[1] - p1[1])**2)
             self.factor = self.user_size_mm / dist_real_px
             factor_str = f"{self.factor:.8f}"
-            pyperclip.copy(factor_str)
+            try:
+                pyperclip.copy(factor_str)
+                clipboard_success = True
+            except Exception:
+                clipboard_success = False
+                print("Warning: Clipboard utility missing.\n")
             self.app_instance.set_factor(self.factor)
             print(f"\n--- NEW CALIBRATION CONVERSION ---")
             print(f"Line physical size entered: {self.user_size_mm} mm")
             print(f"Line pixel size calculated: {dist_real_px:.2f} px")
             print(f"Resulting factor: {factor_str} mm/px (Copied to clipboard)")
             self.save_calibration_image(factor_str, dist_real_px)
-            messagebox.showinfo("Success", f"Factor: {factor_str} mm/px (Copied)\nImage saved.")
+            if clipboard_success:
+                messagebox.showinfo("Success", f"Factor: {factor_str} mm/px (Copied to clipboard)\nImage saved successfully.")
+            else:
+                messagebox.showinfo("Success", f"Factor: {factor_str} mm/px\n\nNote: Clipboard unavailable on this system.\nImage saved successfully.")
+                
+            self.destroy()
             self.destroy()
         else: messagebox.showerror("Error", "Draw line first.")
 
@@ -931,18 +945,18 @@ class CarcinoMeterApp:
         h_frame = ttk.Frame(left); h_frame.pack(fill=tk.X, pady=(0, 10))
         ttk.Label(h_frame, text="I N F L A M M A H U B", font=("Arial", 16, "bold"), foreground="#CC0000").pack(anchor=tk.CENTER)
         ttk.Label(h_frame, text="CarcinoMeter", font=("Arial", 24, "bold"), foreground="#333").pack(anchor=tk.CENTER, pady=5)
-        ttk.Label(h_frame, text=f"Version {version}", font=("Arial", 9), foreground="gray").pack(anchor=tk.CENTER)
+        lbl_version = ttk.Label(h_frame, text=f"Version {version}", font=("Arial", 10), foreground="gray", cursor="hand2")
+        lbl_version.pack(anchor=tk.CENTER)
+        lbl_version.bind("<Button-1>", self.check_latest_version)
         ttk.Separator(left).pack(fill=tk.X, pady=5)
-
-        t_frame = ttk.Frame(left); t_frame.pack(fill=tk.X)
-        button_configs = [
-            ("Reset", self.reset_app), 
-            ("Help", open_help_file), 
-            ("Audit", self.run_security_audit), 
-            ("Contact", self.contact_author)
-        ]
-        for txt, cmd in button_configs:
-            ttk.Button(t_frame, text=txt, command=cmd).pack(side=tk.LEFT, expand=True, fill=tk.X, padx=1)
+        
+        t_frame = ttk.Frame(left); t_frame.pack(fill=tk.X, pady=5)
+        btn_container = ttk.Frame(t_frame)
+        btn_container.pack(anchor=tk.CENTER)
+        ttk.Button(btn_container, text="Reset", command=self.reset_app, width=9).pack(side=tk.LEFT, padx=3)
+        ttk.Button(btn_container, text="Help", command=open_help_file, width=9).pack(side=tk.LEFT, padx=3)
+        ttk.Button(btn_container, text="Audit", command=self.run_security_audit, width=9).pack(side=tk.LEFT, padx=3)
+        ttk.Button(btn_container, text="Contact", command=self.contact_author, width=9).pack(side=tk.LEFT, padx=3)
 
         fr_mode = ttk.Frame(left); fr_mode.pack(fill=tk.X, pady=5)
         ttk.Label(fr_mode, text="Mode:", font=("Arial", 10, "bold")).pack(side=tk.LEFT, padx=2)
@@ -1078,7 +1092,8 @@ class CarcinoMeterApp:
                 self.entry_ext.config(state="readonly")
                 d = self.var_folder.get()
                 print(f"Reloading folder: {d} with new extension: {clean_ext}")
-                self.img_list = sorted(list(Path(d).glob(f"*.{clean_ext}")))
+                self.img_list = sorted(list(Path(d).glob(f"*.{clean_ext.lower()}")) + list(Path(d).glob(f"*.{clean_ext.upper()}")))
+                self.img_list = list(dict.fromkeys(self.img_list))
                 
                 if not self.img_list: 
                     messagebox.showwarning("Warning", f"No images found matching *.{clean_ext} in this folder.")
@@ -1170,6 +1185,12 @@ class CarcinoMeterApp:
 
     def set_factor(self, v): self.var_factor.set(f"{v:.8f}"); print(f"User generated factor: {v:.8f}")
     def open_calibrator(self): CalibrationWindow(self.root, self)
+    def check_latest_version(self, event=None):
+        try:
+            webbrowser.open("https://github.com/InflammaHUB/CarcinoMeter/releases")
+            print("Redirecting user to GitHub page.")
+        except Exception as e:
+            print(f"Error opening browser: {e}")
     def contact_author(self): webbrowser.open("mailto:labinflamacao@biof.ufrj.br?bcc=beacarvalho@biof.ufrj.br&subject=[CarcinoMeter]")
     def reset_app(self):
         if messagebox.askyesno("Reset", "Reset all?"):
@@ -1188,8 +1209,8 @@ class CarcinoMeterApp:
         self.var_folder.set(d)
         print(f"User selected folder: {d}")
         print(f"User selected extension: {e}")
-        
-        self.img_list = sorted(list(Path(d).glob(f"*.{e}")))
+        self.img_list = sorted(list(Path(d).glob(f"*.{e.lower()}")) + list(Path(d).glob(f"*.{e.upper()}")))
+        self.img_list = list(dict.fromkeys(self.img_list))
         if not self.img_list: 
             messagebox.showerror("Error", "No images.")
             return
@@ -1379,7 +1400,7 @@ class CarcinoMeterApp:
         def choose_csv():
             choice_win.destroy()
             file_selected = filedialog.askopenfilename(
-                filetypes=[("CarcinoMeter CSV Report", "*.csv")],
+                filetypes=[("CarcinoMeter CSV", "*.csv")],
                 title="Select Spreadsheet File to Audit"
             )
             if file_selected:
