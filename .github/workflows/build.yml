@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-13]
+        os: [windows-latest, ubuntu-latest, macos-14]
     runs-on: ${{ matrix.os }}
     steps:
     - name: Checkout repository
@@ -54,7 +54,7 @@ jobs:
 
     # MACOS BUILD
     - name: Compile macOS
-      if: matrix.os == 'macos-13'
+      if: matrix.os == 'macos-14'
       run: |
         export MACOSX_DEPLOYMENT_TARGET=10.15
         python -m nuitka --standalone --onefile --lto=yes --enable-plugin=tk-inter --enable-plugin=numpy --enable-plugin=anti-bloat --macos-create-app-bundle --output-filename="CarcinoMeter_MacOS" --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_v1.py
