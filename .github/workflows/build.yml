@@ -59,7 +59,7 @@ jobs:
         export MACOSX_DEPLOYMENT_TARGET=10.15
         sudo softwareupdate --install-rosetta --agree-to-license || true
         arch -x86_64 python -m pip install --upgrade pip
-        arch -x86_64 python -m pip install --force-reinstall --only-binary=:all: numpy opencv-python pandas pillow -r requirements.txt "nuitka[onefile]"
+        arch -x86_64 python -m pip install -r requirements.txt "nuitka[onefile]"
         arch -x86_64 python -m nuitka --standalone --lto=yes --enable-plugin=tk-inter --enable-plugin=anti-bloat --macos-create-app-bundle --macos-app-icon=icon.icns --output-dir=output_bundle --output-filename="CarcinoMeter_MacOS" --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_v1.py
         cd output_bundle
         if [ -d "CarcinoMeter_v1.app" ]; then
