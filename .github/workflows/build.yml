@@ -57,8 +57,11 @@ jobs:
       if: matrix.os == 'macos-14'
       run: |
         export MACOSX_DEPLOYMENT_TARGET=10.15
-        python -m nuitka --standalone --lto=yes --enable-plugin=tk-inter --enable-plugin=anti-bloat --macos-create-app-bundle --macos-app-name="CarcinoMeter_MacOS" --macos-app-icon=icon.icns --output-dir=output_bundle --output-filename="CarcinoMeter_MacOS" --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_v1.py
+        python -m nuitka --standalone --lto=yes --enable-plugin=tk-inter --enable-plugin=anti-bloat --macos-create-app-bundle --macos-app-icon=icon.icns --output-dir=output_bundle --output-filename="CarcinoMeter_MacOS" --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_v1.py
         cd output_bundle
+        if [ -d "CarcinoMeter_v1.app" ]; then
+          mv CarcinoMeter_v1.app CarcinoMeter_MacOS.app
+        fi
         zip -r ../CarcinoMeter_MacOS.zip CarcinoMeter_MacOS.app
 
     - name: Upload Artifacts
