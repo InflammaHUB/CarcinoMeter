@@ -30,7 +30,7 @@ from datetime import datetime
 # =============================================================================
 # 2. GLOBAL VARIABLES
 # =============================================================================
-version = '1.0.a2'
+version = '1.0.a3'
 
 # =============================================================================
 # 3. UTILITY FUNCTIONS
@@ -289,7 +289,12 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
         log_buffer.append(f"Processing: {file_origin}")
 
     gray_sphe = cv2.cvtColor(img_origin, cv2.COLOR_BGR2GRAY)
-    blur_sphe = cv2.bilateralFilter(gray_sphe, 9, 75, 75)
+    h, w = gray_sphe.shape
+    small_gray = cv2.resize(gray_sphe, (w // 10, h // 10), interpolation=cv2.INTER_LINEAR)
+    small_bg = cv2.GaussianBlur(small_gray, (0, 0), sigmaX=15, sigmaY=15)
+    background = cv2.resize(small_bg, (w, h), interpolation=cv2.INTER_LINEAR)
+    flatfield = cv2.divide(gray_sphe, background, scale=255)
+    blur_sphe = cv2.bilateralFilter(flatfield, 9, 75, 75)
 
     if analysis_mode == "fluorescence":
         _, thresh_sphe = cv2.threshold(blur_sphe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
@@ -298,10 +303,12 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
 
     kernel_sphe = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
     opened_sphe = cv2.morphologyEx(thresh_sphe, cv2.MORPH_OPEN, kernel_sphe, iterations=1)
-    closed_sphe = cv2.morphologyEx(opened_sphe, cv2.MORPH_CLOSE, kernel_sphe, iterations=2)
+    closed_sphe = cv2.morphologyEx(opened_sphe, cv2.MORPH_CLOSE, kernel_sphe, iterations=3)
     contours_sphe, _ = cv2.findContours(closed_sphe, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    cv2.drawContours(thresh_sphe, contours_sphe, -1, 255, -1)
+    closed_sphe = thresh_sphe
     
-    min_area = 1000
+    min_area = 2500
     h, w = gray_sphe.shape
     sphe_found = []
 
