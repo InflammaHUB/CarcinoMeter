@@ -49,7 +49,7 @@ jobs:
     - name: Compile Linux
       if: matrix.os == 'ubuntu-latest'
       run: |
-        python -m nuitka --standalone --onefile --lto=yes --static-libpython=yes --enable-plugin=tk-inter --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_v1.py
+        python -m nuitka --standalone --onefile --lto=yes --static-libpython=yes --enable-plugin=tk-inter --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.png=icon.png --assume-yes-for-downloads CarcinoMeter_v1.py
         mv CarcinoMeter_v1.bin CarcinoMeter_Linux.bin
 
     # MACOS BUILD
