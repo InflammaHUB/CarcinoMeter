@@ -1035,7 +1035,7 @@ class CarcinoMeterApp:
             print(f"Error creating log: {e}"); self.log_handle = None
 
     def setup_ui(self):
-        left = ttk.Frame(self.root, width=360, padding=10)
+        left = ttk.Frame(self.root, width=380, padding=10)
         left.pack(side=tk.LEFT, fill=tk.Y)
         left.pack_propagate(False) 
 
