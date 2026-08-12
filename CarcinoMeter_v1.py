@@ -30,7 +30,7 @@ from datetime import datetime
 # =============================================================================
 # 2. GLOBAL VARIABLES
 # =============================================================================
-version = '1.0.a3'
+version = '1.0.1 (Public Release)'
 
 # =============================================================================
 # 3. UTILITY FUNCTIONS
@@ -178,7 +178,7 @@ def audit_secured_csv_file(csv_path):
     except Exception as e:
         return f"Audit Error: Could not read sheet structure. Details: {e}"
     
-def audit_png_image_outputs(folder_path):
+def audit_png_image_outputs(folder_path, parent_root=None):
     """
     Audits all PNG images inside a directory, validating their pixel data against the internal embedded metadata digital signature seal.
     Args:
@@ -186,33 +186,123 @@ def audit_png_image_outputs(folder_path):
     Returns:
         str: A detailed tracking report log mapping the health status of each image.
     """    
-    valid_exts = {".png"}
-    files = [f for f in Path(folder_path).iterdir() if f.is_file() and f.suffix.lower() in valid_exts]
-    
-    if not files:
-        return "No output images found in the selected folder."
-    report = []
-    for file_path in files:
-        try:
-            im = Image.open(file_path)
-            info = im.info
-            
-            if "DigitalSeal" not in info:
-                report.append(f"{file_path.name}: UNPROTECTED (Data integrity compromised)")
-                continue
-                
-            saved_seal = info["DigitalSeal"]
-            raw_pixels = im.tobytes()
-            current_seal = hashlib.sha256(raw_pixels).hexdigest()
-            
-            if current_seal == saved_seal:
-                report.append(f"{file_path.name}: VALID (Authentic pixel data)")
-            else:
-                report.append(f"{file_path.name}: VIOLATED (Data integrity compromised)")
-        except Exception as e:
-            report.append(f"{file_path.name}: ERROR (Could not read image metadata: {e})")
+    loading_win = None
+    if parent_root:
+        loading_win = tk.Toplevel(parent_root)
+        loading_win.title("Audit in Progress")
+        loading_win.geometry("450x100")
+        loading_win.resizable(False, False)
+        loading_win.transient(parent_root)
+        loading_win.grab_set()
+        loading_win.protocol("WM_DELETE_WINDOW", lambda: None)
+        frame = ttk.Frame(loading_win, padding=15)
+        frame.pack(fill=tk.BOTH, expand=True)
 
-    return "\n".join(report)
+        ttk.Label(
+            frame, 
+            text="Auditing image metadata and pixel integrity...\nPlease wait. \nIt is normal if the window appears unresponsive for a moment.", 
+            font=("Arial", 9), 
+            justify=tk.CENTER
+        ).pack(pady=(0, 10))
+        parent_root.update()
+
+    try:
+        valid_exts = {".png"}
+        files = [f for f in Path(folder_path).iterdir() if f.is_file() and f.suffix.lower() in valid_exts]
+        
+        if not files:
+            return "No valid images found in the selected folder."
+            
+        report = []
+        for file_path in files:
+            try:
+                im = Image.open(file_path)
+                info = im.info
+                
+                if "DigitalSeal" not in info:
+                    report.append(f"{file_path.name}: UNPROTECTED (Data integrity compromised)")
+                    continue
+                    
+                saved_seal = info["DigitalSeal"]
+                raw_pixels = im.tobytes()
+                current_seal = hashlib.sha256(raw_pixels).hexdigest()
+                
+                if current_seal == saved_seal:
+                    report.append(f"{file_path.name}: VALID (Authentic pixel data)")
+                else:
+                    report.append(f"{file_path.name}: VIOLATED (Data integrity compromised)")
+            except Exception as e:
+                report.append(f"{file_path.name}: ERROR (Could not read image metadata: {e})")
+
+        return "\n".join(report)
+
+    finally:
+        if loading_win:
+            loading_win.destroy()
+
+def show_audit_results(parent_root, audit_text, title="Data Integrity Audit Report"):
+    print(f"\n=== {title.upper()} ===")
+    for line in audit_text.splitlines():
+        print(line)
+    print("-" * 40 + "\n")
+    dialog = tk.Toplevel(parent_root)
+    dialog.title(title)
+    dialog.geometry("700x480")
+    dialog.transient(parent_root)
+    dialog.grab_set()
+
+    frame = ttk.Frame(dialog, padding="10")
+    frame.pack(fill=tk.BOTH, expand=True)
+    lbl_title = ttk.Label(frame, text=title, font=("Helvetica", 11, "bold"))
+    lbl_title.pack(anchor="w", pady=(0, 5))
+    text_frame = ttk.Frame(frame)
+    text_frame.pack(fill=tk.BOTH, expand=True)
+    scrollbar = ttk.Scrollbar(text_frame)
+    scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+    text_area = tk.Text(
+        text_frame, 
+        wrap=tk.NONE, 
+        yscrollcommand=scrollbar.set, 
+        font=("Consolas", 9)
+    )
+    text_area.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+    scrollbar.config(command=text_area.yview)
+    text_area.insert(tk.END, audit_text)
+    text_area.config(state=tk.DISABLED)
+
+    def save_report():
+        timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+        default_filename = f"CarcinoMeter_Audit_{timestamp}.log"
+        file_path = filedialog.asksaveasfilename(
+            parent=dialog,
+            title="Save Audit Report",
+            initialfile=default_filename,
+            defaultextension=".txt",
+            filetypes=[("Text Files", "*.log"), ("All Files", "*.*")]
+        )
+        
+        if file_path:
+            try:
+                header = (
+                    "==================================================\n"
+                    "        CARCINOMETER DATA INTEGRITY REPORT        \n"
+                    f"Generated on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+                    "==================================================\n\n"
+                )
+                with open(file_path, "w", encoding="utf-8") as f:
+                    f.write(header + audit_text + "\n")
+                messagebox.showinfo("Success", f"Audit report saved successfully:\n{file_path}", parent=dialog)
+                print(f"Audit report saved to: {file_path}")
+            except Exception as e:
+                messagebox.showerror("Save Error", f"Could not save audit report:\n{e}", parent=dialog)
+
+    btn_frame = ttk.Frame(frame)
+    btn_frame.pack(fill=tk.X, pady=(10, 0))
+    btn_save = ttk.Button(btn_frame, text="Save Audit Report", command=save_report, style="Accent.TButton")
+    btn_save.pack(side=tk.LEFT, padx=5)
+    btn_close = ttk.Button(btn_frame, text="Close", command=dialog.destroy)
+    btn_close.pack(side=tk.RIGHT, padx=5)
+    dialog.focus_set()
 
 # =============================================================================
 # 4. LOGGING SYSTEM
@@ -1394,7 +1484,7 @@ class CarcinoMeterApp:
     def run_security_audit(self):
         choice_win = tk.Toplevel(self.root)
         choice_win.title("Data Integrity Auditor")
-        choice_win.geometry("350x150")
+        choice_win.geometry("380x160")
         choice_win.resizable(False, False)
         choice_win.transient(self.root)
         choice_win.grab_set()
@@ -1412,16 +1502,22 @@ class CarcinoMeterApp:
             )
             if file_selected:
                 result_text = audit_secured_csv_file(file_selected)
-                messagebox.showinfo("Audit Report", result_text)
-                logging.info(f"Spreadsheet audit executed for: {Path(file_selected).name}")
+                show_audit_results(
+                    self.root, 
+                    result_text, 
+                    title=f"Spreadsheet audit executed for: {Path(file_selected).name}"
+                )
                 
         def choose_outputs():
             choice_win.destroy()
             folder_selected = filedialog.askdirectory(title="Select Output Folder")
             if folder_selected:
-                result_text = audit_png_image_outputs(folder_selected)
-                messagebox.showinfo("Audit Report", result_text)
-                logging.info(f"Pixel validation audit executed for folder: {Path(folder_selected).name}")
+                result_text = audit_png_image_outputs(folder_selected, parent_root=self.root)
+                show_audit_results(
+                    self.root, 
+                    result_text, 
+                    title=f"Pixel validation audit executed for folder: {Path(folder_selected).name}"
+                )
 
         ttk.Button(btn_frame, text="Audit CSV File", command=choose_csv).pack(side=tk.LEFT, expand=True, padx=5)
         ttk.Button(btn_frame, text="Audit Image Outputs", command=choose_outputs).pack(side=tk.RIGHT, expand=True, padx=5)
