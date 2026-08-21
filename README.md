@@ -151,7 +151,7 @@ CarcinoMeter features an integrated **Data Integrity Auditor** to guarantee repr
 * **Auditing Tool:** Click the **Audit** button in the main menu to audit any CSV or output image folder. The software detects modified pixels or altered numerical values instantly.
 
 <div align="center">
-<img src="assets/carcinometer_carcinometer_audit_screenshot.png" alt="Cryptographic Auditor Report" width="600">
+<img src="assets/carcinometer_audit_screenshot.png" alt="Cryptographic Auditor Report" width="600">
 </div>
 
 <br>
