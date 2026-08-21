@@ -6,7 +6,7 @@ on:
       version_tag:
         description: 'Version Tag'
         required: true
-        default: 'v1.0'
+        default: 'v1.0.1'
 
 jobs:
   build:
@@ -29,35 +29,35 @@ jobs:
       if: runner.os != 'Windows'
       run: |
         if [ "$RUNNER_OS" == "Linux" ]; then
-          sudo apt-get update && sudo apt-get install -y python3-tk libtk8.6 ccache
+          sudo apt-get update && sudo apt-get install -y python3-tk libtk8.6 ccache libgl1-mesa-glx
         elif [ "$RUNNER_OS" == "macOS" ]; then
           export HOMEBREW_NO_REQUIRE_TAP_TRUST=1
           brew install python-tk
         fi
 
     - name: Install Python Dependencies
-      run: pip install -r requirements.txt "nuitka[onefile]"
+      run: |
+        pip install --upgrade pip
+        pip install -r requirements.txt "nuitka[onefile]" ordered-set zstandard
 
     # WINDOWS BUILD
     - name: Compile Windows
       if: matrix.os == 'windows-latest'
       run: |
-        python -m nuitka --standalone --onefile --lto=yes --enable-plugin=tk-inter --windows-console-mode=disable --windows-icon-from-ico=icon.ico --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --windows-company-name="InflammaHUB (IBCCF/UFRJ)" --windows-product-name="CarcinoMeter" --windows-file-version=1.0 --windows-product-version=1.0.0.0 --assume-yes-for-downloads CarcinoMeter_v1.py
-        mv CarcinoMeter_v1.exe CarcinoMeter_Windows.exe
+        python -m nuitka --standalone --onefile --lto=yes --enable-plugin=tk-inter --enable-plugin=matplotlib --include-package=sklearn --include-package=seaborn --include-package-data=ttkthemes --windows-console-mode=disable --windows-icon-from-ico=icon.ico --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --windows-company-name="InflammaHUB (IBCCF/UFRJ)" --windows-product-name="CarcinoMeter" --windows-file-version=1.0.1 --windows-product-version=1.0.1.0 --output-filename=CarcinoMeter_Windows.exe --assume-yes-for-downloads CarcinoMeter_v1.py
             
     # LINUX BUILD
     - name: Compile Linux
       if: matrix.os == 'ubuntu-latest'
       run: |
-        python -m nuitka --standalone --onefile --lto=yes --static-libpython=yes --enable-plugin=tk-inter --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.png=icon.png --assume-yes-for-downloads CarcinoMeter_v1.py
-        mv CarcinoMeter_v1.bin CarcinoMeter_Linux.bin
+        python -m nuitka --standalone --onefile --lto=yes --enable-plugin=tk-inter --enable-plugin=matplotlib --include-package=sklearn --include-package=seaborn --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.png=icon.png --output-filename=CarcinoMeter_Linux.bin --assume-yes-for-downloads CarcinoMeter_v1.py
 
     # MACOS BUILD
     - name: Compile macOS
       if: matrix.os == 'macos-latest'
       run: |
         export MACOSX_DEPLOYMENT_TARGET=11.0
-        python -m nuitka --standalone --lto=yes --enable-plugin=tk-inter --macos-create-app-bundle --macos-app-name="CarcinoMeter_MacOS" --macos-app-icon=icon.icns --output-dir=output_bundle --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_v1.py
+        python -m nuitka --standalone --lto=yes --enable-plugin=tk-inter --enable-plugin=matplotlib --include-package=sklearn --include-package=seaborn --macos-create-app-bundle --macos-app-name="CarcinoMeter_MacOS" --macos-app-icon=icon.icns --output-dir=output_bundle --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_v1.py
         cd output_bundle
         if [ -d "CarcinoMeter_v1.app" ]; then
           mv CarcinoMeter_v1.app CarcinoMeter_MacOS.app
@@ -91,7 +91,7 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.version_tag }}
           name: CarcinoMeter ${{ github.event.inputs.version_tag }}
-          body: "Official release of CarcinoMeter. Built automatically for Windows, Linux, and macOS."
+          body: "Official release of CarcinoMeter v1.0.1. Built automatically for Windows, Linux, and macOS."
           files: |
             ./artifacts/CarcinoMeter_Windows.exe
             ./artifacts/CarcinoMeter_Linux.bin
