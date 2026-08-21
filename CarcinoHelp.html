@@ -250,7 +250,7 @@
             border-bottom: 2px solid #be123c;
         }
 
-        /* Bld/itlc rendering */
+        /* Bold/italic rendering */
         strong, b {
             font-weight: bold;
         }
@@ -272,8 +272,9 @@
                 <a href="#photos" class="sidebar-link" onclick="toggleSidebarMobile()">2. How to Take Good Photos</a>
                 <a href="#gui" class="sidebar-link" onclick="toggleSidebarMobile()">3. Using the GUI</a>
                 <a href="#output" class="sidebar-link" onclick="toggleSidebarMobile()">4. Understanding Outputs</a>
-                <a href="#audit" class="sidebar-link" onclick="toggleSidebarMobile()">5. Cryptography & Auditing</a>
-                <a href="#logs" class="sidebar-link" onclick="toggleSidebarMobile()">6. Log Files</a>
+                <a href="#bioanalysis" class="sidebar-link" onclick="toggleSidebarMobile()">5. Bioanalysis & Kinetics</a>
+                <a href="#audit" class="sidebar-link" onclick="toggleSidebarMobile()">6. Cryptography & Auditing</a>
+                <a href="#logs" class="sidebar-link" onclick="toggleSidebarMobile()">7. Log Files</a>
                 <div class="sidebar-footer">
                     <a href="https://github.com/InflammaHUB/CarcinoMeter" target="_blank" class="sidebar-link" style="color: #dc2626;">
                         <span class="flex items-center space-x-1">
@@ -307,7 +308,6 @@
                             Changelog
                         </button>
                     </nav>
-
                 </div>
 
                 <div id="guide" class="tab-content active">
@@ -316,7 +316,7 @@
                         <div class="space-y-4 text-base md:text-lg leading-relaxed">
                             <p>Welcome to CarcinoMeter, a tool from InflammaHUB.</p>
                             <p>CarcinoMeter is a research tool designed for scientists to easily and automatically quantify organoids (or spheroids) images from microscopy. Its entire purpose is to replace subjective, manual measurements with <strong class="font-semibold">objective, fast, and reproducible data</strong>.</p>
-                            <p>It analyzes your images and extracts the most important metrics, like Area, Diameter, Circularity, and more, into a single <code>.csv</code> file ready for your analysis. This guide will walk you through how to get the best results from the program.</p>
+                            <p>It analyzes your images and extracts the most important metrics, like Area, Diameter, Circularity, Roughness, and more, into authenticated <code>.csv</code> spreadsheets and publishes high-dimensional multivariate visualizations. This guide will walk you through how to get the best results from the program.</p>
                         </div>
 
                         <div class="flex justify-end items-center mb-4 mt-6">
@@ -328,7 +328,6 @@
                                 Save Guide
                             </button>
                         </div>
-
                     </section>
 
                     <section id="photos" class="mb-8">
@@ -385,10 +384,11 @@
                                         <strong>Top Menu:</strong> Quick access buttons to <strong>Reset</strong> the app, open this <strong>Help</strong> guide, run a cryptographic <strong>Audit</strong>, or <strong>Contact</strong> the author.
                                     </li>
                                     <li>
-                                        <strong>Mode:</strong> Choose your organoid framing.
+                                        <strong>Mode:</strong> Choose your operational mode.
                                         <ul class="list-square list-outside pl-6 mt-2 space-y-1 text-base">
                                             <li><code>Isolated Spheroid (One per image)</code>: For photos with a single, main organoid centered in the frame.</li>
                                             <li><code>Spheroid Scanning (Multiple per image)</code>: For photos containing several organoids. The software will identify and measure multiple valid structures across the field of view.</li>
+                                            <li><code>Statistical Bioanalysis (PCA & Kinetics)</code>: Advanced module to compile multiple quantified spreadsheets, assign metadata, run PCA, and build temporal kinetics image matrices.</li>
                                         </ul>
                                     </li>
                                     <li>
@@ -416,7 +416,7 @@
 
                             <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
                                 <h3 class="text-xl font-bold mb-3">Step 2: Load Folder</h3>
-                                <p>Click the <strong>Load Folder...</strong> button on the left panel to select the directory containing your images. The program will scan the folder for the file extension you specified.<strong> It is highly recommended to choose a local folder on the computer instead of online drives to avoid potential read and write errors caused by cloud synchronization.</strong></p>
+                                <p>Click the <strong>Load Folder...</strong> button on the left panel to select the directory containing your images. The program will scan the folder for the file extension you specified. <strong>It is highly recommended to choose a local folder on the computer instead of online drives to avoid potential read and write errors caused by cloud synchronization.</strong></p>
                             </div>
 
                             <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
@@ -437,7 +437,6 @@
                                 <h3 class="text-xl font-bold mb-3">Step 4: Find Your Results</h3>
                                 <p>Once finished, go back to your original image folder. You will find a new folder named <code>[Your Folder Name]_CarcinoMeter</code>. All your visual outputs and the CSV data file are inside.</p>
                             </div>
-
                         </div>
                     </section>
 
@@ -445,7 +444,7 @@
                         <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">4. Understanding Your Output Files</h2>
                         
                         <div class="mb-8">
-                            <h3 class="text-xl font-bold mb-3">The CSV File: <code>[Your Folder Name]_analysis.csv</code></h3>
+                            <h3 class="text-xl font-bold mb-3">The CSV File: <code>[Your Folder Name]_Analysis.csv</code></h3>
                             <p class="mb-6">This is your main data file, ready for Excel or Prism. Here is what each column means and how it's calculated:</p>
                             
                             <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
@@ -488,7 +487,11 @@
                                     </div>
                                     <div>
                                         <strong class="font-semibold text-slate-900">Circularity:</strong> A measure of roundness (1.0 = a perfect circle).
-                                        <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> Based on the mathematical property of isoperimetric inequality. In standard geometry, the <strong>Perimeter</strong> would be used. However, pixelated images have jagged edges, which artificially inflates the perimeter. By using the <strong>Smooth Perimeter</strong>, the formula ignores minor surface roughness and gives you a much more stable and reliable measure of its macro-roundness. Formula: <code>(4 * pi * Area) / (Sm_Perimeter^2)</code></span>
+                                        <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> Based on the isoperimetric inequality. In standard geometry, the raw Perimeter would be used. However, pixelated images have jagged edges which artificially inflate perimeter measurements. By using the <strong>Smooth Perimeter</strong>, the formula ignores minor pixel noise and provides a stable macro-roundness metric. Formula: <code>(4 * pi * Area) / (Sm_Perimeter^2)</code></span>
+                                    </div>
+                                    <div>
+                                        <strong class="font-semibold text-slate-900">Roughness:</strong> A quantitative metric measuring perimeter irregularity and micro-roughness along the organoid boundary.
+                                        <br><span class="text-sm text-slate-600 ml-2"><em>Technical:</em> Calculated as the ratio between the real pixel-by-pixel perimeter and the smoothed geometric perimeter. Smooth spheroids approach <code>1.0</code>, whereas highly invasive, irregular, or blebbing spheroids exhibit values significantly greater than <code>1.0</code>. Formula: <code>Perimeter / Sm_Perimeter</code></span>
                                     </div>
                                     <div>
                                         <strong class="font-semibold text-slate-900">Aspect_Ratio:</strong> A measure of "elongation" (1.0 = perfectly proportional).
@@ -497,8 +500,8 @@
                                 </div>
 
                                 <div class="bg-sky-100 border-l-4 border-sky-500 text-sky-800 p-4 mt-6" role="alert">
-                                    <p class="font-bold">Scientific Context: Why are Circularity and Aspect Ratio important?</p>
-                                    <p class="mt-2">Organoid <code>Diameter</code> is often used as a predictor for a hypoxic core. However, this prediction is only valid if the organoid is sufficiently <strong>round</strong>. <code>Circularity</code> and <code>Aspect_Ratio</code> are provided to validate this assumption. Values close to 1.0 indicate a round, proportional spheroid, making your <code>Diameter</code> measurement a reliable metric for this kind of analysis.</p>
+                                    <p class="font-bold">Scientific Context: Why are Circularity, Roughness, and Aspect Ratio important?</p>
+                                    <p class="mt-2">Organoid <code>Diameter</code> is often used as a predictor for hypoxia and necrosis within 3D cultures. However, radial growth models assume an approximately spherical geometry. Metrics such as <code>Circularity</code>, <code>Roughness</code>, and <code>Aspect_Ratio</code> quantify morphological regularity, validating whether volumetric estimates hold or revealing invasive and apoptotic cellular behaviors.</p>
                                 </div>
                             </div>
                         </div>
@@ -531,33 +534,133 @@
                         </div>
                     </section>
 
+                    <section id="bioanalysis" class="mb-8">
+                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">5. Statistical Bioanalysis & Kinetics</h2>
+                        
+                        <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm mb-6 text-base md:text-lg leading-relaxed space-y-4">
+                            <p>The <strong>Statistical Bioanalysis (PCA & Kinetics)</strong> module enables downstream processing across multiple experimental conditions. It consolidates multiple CarcinoMeter spreadsheets, integrates metadata (Treatment & Time), performs unsupervised dimensionality reduction using <strong>Principal Component Analysis (PCA)</strong>, and generates customizable publication-ready graphics alongside high-resolution kinetics image matrices.</p>
+                        </div>
+
+                        <div class="space-y-6">
+                            <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                                <h3 class="text-xl font-bold mb-3">Step-by-Step Bioanalysis Workflow</h3>
+                                <ul class="list-decimal list-outside pl-5 space-y-4">
+                                    <li>
+                                        <strong>Switch to Bioanalysis Mode:</strong> On the left sidebar, change the <strong>Mode</strong> dropdown to <code>Statistical Bioanalysis (PCA & Kinetics)</code>.
+                                    </li>
+                                    <li>
+                                        <strong>Load & Audit Spreadsheets:</strong> Click <strong>Load Spreadsheets...</strong> and select one or more CarcinoMeter CSV output files. The program audits each file cryptographically via SHA-256 before loading, ensuring no values were modified post-quantification.
+                                    </li>
+                                    <li>
+                                        <strong>Assign Metadata (Treatment & Time):</strong> In the metadata mapping table:
+                                        <ul class="list-square list-outside pl-6 mt-2 space-y-1 text-base">
+                                            <li>Select one or multiple rows (use Click, Shift+Click, or Ctrl+Click).</li>
+                                            <li>Enter or select the <strong>Treatment</strong> name and <strong>Time</strong> point (e.g., <code>Control</code>, <code>Drug_A</code> and <code>D3</code>, <code>D5</code>).</li>
+                                            <li>Click <strong>Apply to Selected Rows</strong>, then click <strong>Save Metadata & Ready</strong>.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong>Select PCA Features & Control Baseline:</strong> 
+                                        <p class="mt-1">Choose at least 2 morphometric variables (Area, Perimeter, Circularity, Roughness, Aspect_Ratio) to feed into the standardization and PCA model. Next, designate an optional <strong>Baseline Control</strong> group to anchor kinetic delta values (ΔPC1 relative to T0).</p>
+                                    </li>
+                                    <li>
+                                        <strong>Set Output & Run:</strong> Select the output destination directory and click <strong>Run</strong>. The pipeline computes the eigenvalues, generates PCA coordinates, renders standard charts, and exports the master dataset.
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                                <h3 class="text-xl font-bold mb-3">Customizing Statistical Plots</h3>
+                                <p class="mb-4">Once the pipeline finishes, the <strong>Customize</strong> panel unlocks dedicated plot editors for real-time adjustments:</p>
+                                <ul class="list-disc list-outside pl-5 space-y-3 text-base md:text-lg">
+                                    <li>
+                                        <strong>PCA Trajectory Map:</strong> Visualizes kinetic centroid vectors moving through PC1/PC2 space across experimental timepoints. You can adjust titles, axis labels, limits, font sizes, reorder treatment legends, and change treatment colors.
+                                    </li>
+                                    <li>
+                                        <strong>PCA Confidence Ellipses:</strong> Plots 95% confidence ellipses for each treatment condition overlaid with PCA variable loading vectors (biplot) indicating morphological contributions.
+                                    </li>
+                                    <li>
+                                        <strong>Hierarchical ClusterMap (Heatmap):</strong> Displays standardized Z-scores across conditions. Allows condition filtering (All Data, Specific Treatment, Specific Time) and sorting (Treatment &rarr; Time, Time &rarr; Treatment, or Full Hierarchical Clustering).
+                                    </li>
+                                    <li>
+                                        <strong>PCA Loadings Plot:</strong> Standalone bar chart illustrating the individual feature weights and contributions to PC1 and PC2.
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                                <h3 class="text-xl font-bold mb-3">Building Kinetics Image Matrices</h3>
+                                <p class="mb-4">Assemble high-resolution multi-panel grid images illustrating spheroid progression over time:</p>
+                                <ul class="list-disc list-outside pl-5 space-y-3 text-base md:text-lg">
+                                    <li>
+                                        <strong>Map Image Folders:</strong> Click <strong>Load Image Output Folders...</strong> and assign the folder containing the quantified output PNGs for each spreadsheet.
+                                    </li>
+                                    <li>
+                                        <strong>Selection Modes:</strong>
+                                        <ul class="list-square list-outside pl-6 mt-1 space-y-1 text-base">
+                                            <li><code>Representative (Median PC1)</code>: Automatically picks the spheroid closest to the statistical median PC1 score for each condition.</li>
+                                            <li><code>Free Choice (Manual Selection)</code>: Allows double-clicking any cell in the grid to pick individual spheroids via dropdown.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong>Interactive Editing Tools:</strong>
+                                        <ul class="list-square list-outside pl-6 mt-1 space-y-1 text-base">
+                                            <li><strong>Global Zoom:</strong> Drag the slider to adjust magnification dynamically across the grid.</li>
+                                            <li><strong>Centering & Pan:</strong> Click and drag on any spheroid cell to center its region of interest.</li>
+                                            <li><strong>Brightness & Contrast:</strong> Double-click any cell to fine-tune individual lighting parameters.</li>
+                                            <li><strong>Reorder Treatments:</strong> Click <strong>Reorder Treatments</strong> to arrange row sequence (Up/Down) independently of alphabetical order.</li>
+                                            <li><strong>Treatment Color Bars:</strong> Click the colored vertical bar to the left of any treatment row to assign custom colors.</li>
+                                            <li><strong>Dynamic Scale Bar:</strong> Automatically calculates and prints calibrated scale bars (&micro;m, mm, or px).</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong>Exporting:</strong> Click <strong>Save High-Res Matrix (PNG)</strong>, enter your custom file name, and CarcinoMeter will export a 300 DPI composite grid accompanied by an audit text log mapping every spheroid's file and PC1 coordinate.
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                                <h3 class="text-xl font-bold mb-3">Bioanalysis Output Files Summary</h3>
+                                <div class="space-y-3 text-base">
+                                    <div><code>..._Analysis.csv</code>: Consolidated master spreadsheet with raw morphometrics, treatment mappings, and computed PC1/PC2 coordinates.</div>
+                                    <div><code>PCA_Loadings.txt & .png</code>: Tabulated weights and bar chart of morphological feature contributions.</div>
+                                    <div><code>PCA_Trajectory_Map.png</code>: Vector trajectory map illustrating centroid kinetics across timepoints.</div>
+                                    <div><code>PCA_Confidence_Ellipses.png</code>: Biplot displaying 95% confidence intervals and feature vector loadings.</div>
+                                    <div><code>PCA_Hierarchical_Heatmap.png</code>: Clustered Z-score heatmap across experimental conditions.</div>
+                                    <div><code>Morphological_Kinetics_Matrix_...png</code>: Multi-panel high-resolution kinetics image matrix.</div>
+                                    <div><code>..._Mapping_Log.txt</code>: Complete audit log specifying every image, spreadsheet source, and PC1 value used in the kinetics matrix.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
                     <section id="audit" class="mb-8">
-                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">5. Cryptography & Auditing</h2>
+                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">6. Cryptography & Auditing</h2>
                         <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm text-base md:text-lg leading-relaxed space-y-4">
                             <p>CarcinoMeter includes a built-in <strong>Data Integrity Auditor</strong> to protect your research from accidental or malicious alterations.</p>
                             
                             <ul class="list-disc list-outside pl-5 space-y-3">
                                 <li>
-                                    <strong class="font-semibold text-slate-900">Image Protection:</strong> Every generated image (Quantified, Detail, Clean, and Calibrated) receives an invisible cryptographic metadata seal (<code>DigitalSeal</code>). This is a unique SHA-256 hash calculated directly from the image's raw pixels at the moment of generation.
+                                    <strong class="font-semibold text-slate-900">Image Protection:</strong> Every generated image (Quantified, Detail, Clean, Calibrated, and Plots) receives an invisible cryptographic metadata seal (<code>DigitalSeal</code>). This is a unique SHA-256 hash calculated directly from the image's raw pixels at the moment of generation.
                                 </li>
                                 <li>
-                                    <strong class="font-semibold text-slate-900">CSV Protection:</strong> Your final output images and CSV spreadsheet includes a <code>DigitalSeal</code> which contains a SHA-256 hash validating the integrity of all your measurements.
+                                    <strong class="font-semibold text-slate-900">CSV Protection:</strong> Your output CSV spreadsheets include a <code>DigitalSeal</code> containing a SHA-256 hash validating the integrity of all calculated measurement values.
                                 </li>
                                 <li>
-                                    <strong class="font-semibold text-slate-900">How to Audit:</strong> Click the <strong>Audit</strong> button in the left panel menu. You can select either your CSV report or a folder containing output images. The software will recalculate the data hashes and compare them with the embedded seals, explicitly warning you if any spreadsheet value or image pixel has been tampered with post-analysis!
+                                    <strong class="font-semibold text-slate-900">How to Audit:</strong> Click the <strong>Audit</strong> button in the left panel menu. You can select either your CSV report or a folder containing output images. The software will recalculate data hashes, compare them against embedded seals, display an expandable audit dialogue, and permit saving structured audit log reports.
                                 </li>
                             </ul>
                         </div>
                     </section>
 
                     <section id="logs" class="mb-8">
-                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">6. Log Files</h2>
+                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">7. Log Files</h2>
                         <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm text-base md:text-lg leading-relaxed space-y-4">
-                        <p>For troubleshooting and record-keeping, CarcinoMeter automatically saves a plain text log file for <strong>every</strong> session you run.</p>
-                        <ul class="list-disc list-outside pl-5">
-                                <li><strong>Where are they?</strong> You can find all log files in your main <strong><code>Documents</code></strong> folder, inside a new folder named <strong><code>Carcinologs</code></strong>.</li>
-                                <li><strong>What's inside?</strong> Each <code>.log</code> file is a complete, timestamped copy of everything you saw in the console window during that session. If you encounter an error, this file is extremely useful for debugging.</li>
-                        </ul>
+                            <p>For troubleshooting and record-keeping, CarcinoMeter automatically saves a plain text log file for <strong>every</strong> session you run.</p>
+                            <ul class="list-disc list-outside pl-5 space-y-2">
+                                <li><strong>Where are they?</strong> You can find all log files in your main <strong><code>Documents</code></strong> folder, inside a dedicated folder named <strong><code>Carcinologs</code></strong>.</li>
+                                <li><strong>What's inside?</strong> Each <code>.log</code> file is a complete, timestamped copy of everything processed during that session. If you encounter an error, this file provides essential debugging context.</li>
+                            </ul>
                         </div>
                     </section>
                 </div>
@@ -567,25 +670,53 @@
                         <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">Program Changelog</h2>
                         <div class="space-y-8">
 
-                            <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                            <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm mb-6">
                                 <h3 class="text-xl font-bold text-slate-900">Version: 1.0.1 <span class="text-base font-normal text-slate-600 ml-2">(Public Release)</span></h3>
                                 <ul class="list-disc list-outside pl-6 mt-4 space-y-3">
                                     <li>
-                                        <strong class="font-semibold text-slate-800">Official Release - CarcinoMeter v1.0.1</strong><br>
+                                        <strong class="font-semibold text-slate-800">Statistical Bioanalysis & Machine Learning Pipeline</strong><br>
                                         <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
-                                            <li>Audit Tool: Improved GUI feedback during data validation and streamlined report output.</li>
-                                            <li>UI: Optimized navigation panel width for compatibility.</li>
+                                            <li>Implemented an end-to-end analytical workflow with Principal Component Analysis (PCA) and dimensionality reduction (PC1 & PC2).</li>
+                                            <li>Integrated automated calculation of PCA feature weights and loadings with standalone text and graphical exports.</li>
+                                            <li>Added dynamic Morphological Trajectory Maps with centroid kinetics vectors and experimental timepoint tags.</li>
+                                            <li>Designed 95% Confidence Ellipses biplots featuring customizable variable loading vectors.</li>
+                                            <li>Implemented Hierarchical Morphological ClusterMaps (Heatmaps) with condition-based data sub-setting and clustering controls.</li>
+                                            <li>Added experimental metadata assignment window for batch grouping of Treatment and Time variables.</li>
+                                            <li>Integrated baseline anchor normalization allowing kinetics tracking relative to a designated control group at T0.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Interactive Kinetics Matrix Customizer</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Added a dedicated matrix compositor with real-time panning, dragging, brightness, and contrast controls.</li>
+                                            <li>Implemented representative spheroid selection driven by median PC1 score or free manual dropdown selection.</li>
+                                            <li>Integrated an interactive treatment reordering dialog (Up/Down) to customize row sequences independently of alphabetical sorting.</li>
+                                            <li>Added customizable color-coded vertical indicator bars with native color picker integration before the first timepoint of each treatment row.</li>
+                                            <li>Added a dynamic, zoom-compensated scale bar calculation supporting automatic unit detection (&micro;m, mm, or px).</li>
+                                            <li>Embedded custom naming prompts on export and structured text audit logs mapping every spheroid image to its coordinates.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Plot Customization & Editor</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Created an integrated graphical plot editor allowing real-time modification of chart titles, axis labels, limits, font sizes, and treatment colors.</li>
+                                            <li>Added support for custom legend ordering synchronized across PCA trajectories, confidence ellipses, and heatmaps.</li>
+                                            <li>Implemented high-resolution (300 DPI) overwriting and exporting with embedded PNG metadata seals.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Security, Integrity & Stability</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Upgraded the Data Integrity Auditor into a dedicated modal window with expandable scrollable views and text report export capabilities.</li>
+                                            <li>Integrated an image folder mapping verifier ensuring output datasets match quantification records before bioanalysis.</li>
+                                            <li>Added safe application termination hooks (WM_DELETE_WINDOW) to restore native standard streams and cancel background logging queues cleanly.</li>
                                         </ul>
                                     </li>
                                 </ul>
                             </div>
-
-                        </div>
-                    </section>
-                </div>
                 
                             <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm mb-6">
-                                <h3 class="text-xl font-bold text-slate-900">Version: 1.0.a3</span></h3>
+                                <h3 class="text-xl font-bold text-slate-900">Version: 1.0.a3</h3>
                                 <ul class="list-disc list-outside pl-6 mt-4 space-y-3">
                                     <li>
                                         <strong class="font-semibold text-slate-800">Core Image Processing Enhancements</strong><br>
@@ -599,7 +730,7 @@
                             </div>
                             
                             <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm mb-6">
-                                <h3 class="text-xl font-bold text-slate-900">Version: 1.0.a2</span></h3>
+                                <h3 class="text-xl font-bold text-slate-900">Version: 1.0.a2</h3>
                                 <ul class="list-disc list-outside pl-6 mt-4 space-y-3">
                                     <li>
                                         <strong class="font-semibold text-slate-800">Feature Updates</strong><br>
@@ -620,8 +751,8 @@
                                 </ul>
                             </div>
 
-                            <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
-                                <h3 class="text-xl font-bold text-slate-900">Version: 1.0.a1</span></h3>
+                            <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm mb-6">
+                                <h3 class="text-xl font-bold text-slate-900">Version: 1.0.a1</h3>
                                 <ul class="list-disc list-outside pl-6 mt-4 space-y-3">
                                     <li>
                                         <strong class="font-semibold text-slate-800">UI/UX Enhancements</strong><br>
