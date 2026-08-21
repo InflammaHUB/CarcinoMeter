@@ -1,6 +1,9 @@
 opencv-python
 pandas
 numpy
-ttkthemes
-pillow
+matplotlib
+seaborn
+scikit-learn
+Pillow
 pyperclip
+ttkthemes
