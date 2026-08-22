@@ -9,6 +9,7 @@
 # =============================================================================
 import os
 import sys
+import matplotlib.ft2font
 import tkinter as tk
 from PIL import Image, ImageTk
 

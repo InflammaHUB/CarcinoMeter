@@ -7,11 +7,12 @@
 # =============================================================================
 # 1. IMPORTS & DEPENDENCIES
 # =============================================================================
+import os
+import sys
+import matplotlib.ft2font
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 from PIL import Image, ImageTk, PngImagePlugin  
-import os
-import sys
 import cv2
 import numpy as np
 import pandas as pd 
