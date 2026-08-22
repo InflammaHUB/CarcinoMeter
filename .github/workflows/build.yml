@@ -44,20 +44,20 @@ jobs:
     - name: Compile Windows
       if: matrix.os == 'windows-latest'
       run: |
-        python -m nuitka --standalone --onefile --enable-plugin=tk-inter --include-package=sklearn --include-package=seaborn --include-package-data=ttkthemes --noinclude-pytest-mode=nofollow --noinclude-unittest-mode=nofollow --windows-console-mode=disable --windows-icon-from-ico=icon.ico --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=CarcinoArt.png=CarcinoArt.png --include-data-files=icon.ico=icon.ico --windows-company-name="InflammaHUB (IBCCF/UFRJ)" --windows-product-name="CarcinoMeter" --windows-file-version=1.0.1 --windows-product-version=1.0.1.0 --output-filename=CarcinoMeter_Windows.exe --assume-yes-for-downloads CarcinoMeter_launcher.py
+        python -m nuitka --standalone --onefile --enable-plugin=tk-inter --include-package=sklearn --include-package=seaborn --include-package=matplotlib --include-module=pandas.plotting._matplotlib --include-package-data=ttkthemes --noinclude-pytest-mode=nofollow --noinclude-unittest-mode=nofollow --windows-console-mode=disable --windows-icon-from-ico=icon.ico --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=CarcinoArt.png=CarcinoArt.png --include-data-files=icon.ico=icon.ico --windows-company-name="InflammaHUB (IBCCF/UFRJ)" --windows-product-name="CarcinoMeter" --windows-file-version=1.0.1 --windows-product-version=1.0.1.0 --output-filename=CarcinoMeter_Windows.exe --assume-yes-for-downloads CarcinoMeter_launcher.py
             
     # LINUX BUILD
     - name: Compile Linux
       if: matrix.os == 'ubuntu-latest'
       run: |
-        python -m nuitka --standalone --onefile --enable-plugin=tk-inter --include-package=sklearn --include-package=seaborn --include-package-data=ttkthemes --noinclude-pytest-mode=nofollow --noinclude-unittest-mode=nofollow --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=CarcinoArt.png=CarcinoArt.png --include-data-files=icon.png=icon.png --output-filename=CarcinoMeter_Linux.bin --assume-yes-for-downloads CarcinoMeter_launcher.py
+        python -m nuitka --standalone --onefile --enable-plugin=tk-inter --include-package=sklearn --include-package=seaborn --include-package=matplotlib --include-module=pandas.plotting._matplotlib --include-package-data=ttkthemes --noinclude-pytest-mode=nofollow --noinclude-unittest-mode=nofollow --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=CarcinoArt.png=CarcinoArt.png --include-data-files=icon.png=icon.png --output-filename=CarcinoMeter_Linux.bin --assume-yes-for-downloads CarcinoMeter_launcher.py
 
     # MACOS BUILD
     - name: Compile macOS
       if: matrix.os == 'macos-latest'
       run: |
         export MACOSX_DEPLOYMENT_TARGET=11.0
-        python -m nuitka --standalone --enable-plugin=tk-inter --include-package=sklearn --include-package=seaborn --noinclude-pytest-mode=nofollow --noinclude-unittest-mode=nofollow --macos-create-app-bundle --macos-app-name="CarcinoMeter_MacOS" --macos-app-icon=icon.icns --output-dir=output_bundle --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=CarcinoArt.png=CarcinoArt.png --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_launcher.py
+        python -m nuitka --standalone --enable-plugin=tk-inter --include-package=sklearn --include-package=seaborn --include-package=matplotlib --include-module=pandas.plotting._matplotlib --noinclude-pytest-mode=nofollow --noinclude-unittest-mode=nofollow --macos-create-app-bundle --macos-app-name="CarcinoMeter_MacOS" --macos-app-icon=icon.icns --output-dir=output_bundle --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=CarcinoArt.png=CarcinoArt.png --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_launcher.py
         cd output_bundle
         if [ -d "CarcinoMeter_launcher.app" ]; then
           mv CarcinoMeter_launcher.app CarcinoMeter_MacOS.app
