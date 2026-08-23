@@ -110,19 +110,31 @@ Customize and export publication-ready 300 DPI figures using the built-in Plot E
 </div>
 
 #### **Bioanalysis Graphical Outputs:**
-* **PCA Trajectory Map (`PCA_Trajectory_Map.png`):** Maps multivariate morphological paths over time with centroid kinetics vectors and timepoint labels.
-* **PCA Confidence Ellipses (`PCA_Confidence_Ellipses.png`):** 95% confidence intervals biplot with directional feature loading vectors indicating morphological drivers.
-* **Hierarchical ClusterMap (`PCA_Hierarchical_Heatmap.png`):** Standardized Z-score heatmap with treatment/time sorting and subset filtering.
-* **PCA Feature Loadings (`PCA_Loadings_Plot.png`):** Bar charts showing feature weights and contributions to PC1 and PC2.
 
+* **PCA Trajectory Map (`PCA_Trajectory_Map.png`):** Maps multivariate morphological paths over time with centroid kinetics vectors and timepoint labels.
 <div align="center">
-<img src="assets/carcinometer_PCA_Trajectory_Map.png" alt="PCA Trajectory Map" width="380">
-<img src="assets/carcinometer_PCA_Confidence_Ellipses.png" alt="PCA Confidence Ellipses" width="380">
-<br>
-<img src="assets/carcinometer_PCA_Hierarchical_Heatmap.png" alt="Hierarchical Heatmap" width="380">
-<img src="assets/carcinometer_PCA_Loadings_Plot.png" alt="PCA Loadings Plot" width="380">
-<p><em>Multivariate visual outputs automatically generated and authenticated by CarcinoMeter.</em></p>
+<img src="assets/carcinometer_PCA_Trajectory_Map.png" alt="PCA Trajectory Map" width="480">
+<p><em>Negative PC1 (left) groups are cohesive, highly circular spheroids (4T1 and 67NR) displaying stable phenotypes across days. In contrast, positive PC1 (right) separates larger, rougher spheroids, with LoVo progressively toward the upper-right quadrant (increasing area, roughness, and elongation from D3 to D7), while B16F1 remains within the positive PC1 domain with an irregular border.</em></p>
 </div>
+
+* **PCA Confidence Ellipses (`PCA_Confidence_Ellipses.png`):** 95% confidence intervals biplot with directional feature loading vectors indicating morphological drivers.
+<div align="center">
+<img src="assets/carcinometer_PCA_Confidence_Ellipses.png" alt="PCA Confidence Ellipse" width="480">
+<p><em>The vector biplot reveals the primary drivers of segregation: Circularity points leftward, anchoring compact 4T1 and 67NR spheroids in tight confidence ellipses. Area and Roughness drive samples toward the right (LoVo and B16F1), while the upward Aspect Ratio vector separates elongated LoVo organoids (top) from flatter, non-elongated B16F1 aggregates (bottom).</em></p>
+</div>
+
+* **Hierarchical ClusterMap (`PCA_Hierarchical_Heatmap.png`):** Standardized Z-score heatmap with full sorting.
+<div align="center">
+<img src="assets/carcinometer_PCA_Hierarchical_Heatmap.png" alt="Hierarchical Heatmap" width="480">
+<p><em>Unsupervised dendrograms separate samples into two primary morphometric branches: a cohesive cluster (top: 4T1 and 67NR) characterized by elevated Circularity (red) and low Area/Roughness (blue), versus an expansive cluster (bottom: LoVo and B16F1) exhibiting prominent Area, Perimeter, and Roughness signatures.</em></p>
+</div>
+
+* **PCA Feature Loadings (`PCA_Loadings_Plot.png`):** Bar charts showing feature weights and contributions to PC1 and PC2.
+<div align="center">
+<img src="assets/carcinometer_PCA_Loadings_Plot.png" alt="PCA Loadings Plot" width="480">
+<p><em>PC1 is the primary axis of size and boundary complexity (positive Perimeter, Roughness, and Area vs. negative Circularity), distinguishing compact spheroids from disaggregated structures. PC2 functions as the elongation axis, dominated by Aspect Ratio, isolating elongated organoid morphologies from rounded or amorphous profiles.</em></p>
+</div>
+
 
 ---
 
@@ -214,6 +226,22 @@ To help you get familiar with the software, this repository includes two folders
 
 * `📂 test_calibration`: Contains an image of a Neubauer chamber. The distance between the vertices (edges) of the large square corresponds exactly to **1 mm**. Use this with the "Generate Factor" button to learn how to calibrate the software.  
 * `📂 test_samples`: Contains raw brightfield images of spheroids. Load this folder into the software to test the batch processing.
+<br>
+
+## **🎬 Video Tutorials**
+
+### **Tutorial 01: Spheroid Image Processing & Segmentation**
+[assets/carcinometer_tutorial01.mp4](https://github.com/InflammaHUB/CarcinoMeter/raw/refs/heads/main/assets/carcinometer_tutorial01.mp4)
+<br>
+### **Tutorial 02: Statistical Bioanalysis (PCA & Kinetics)**
+[assets/carcinometer_tutorial02.mp4](https://github.com/InflammaHUB/CarcinoMeter/raw/refs/heads/main/assets/carcinometer_tutorial02.mp4)
+<br>
+### **Tutorial 03: Interactive Chart & Figure Customization**
+[assets/carcinometer_tutorial03.mp4](https://github.com/InflammaHUB/CarcinoMeter/raw/refs/heads/main/assets/carcinometer_tutorial03.mp4)
+<br>
+### **Tutorial 04: Automated & Custom Morphology Matrices**
+[assets/carcinometer_tutorial04.mp4](https://github.com/InflammaHUB/CarcinoMeter/raw/refs/heads/main/assets/carcinometer_tutorial04.mp4)
+<br>
 <br>
 
 ## **📚 Citation**
