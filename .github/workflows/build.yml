@@ -29,7 +29,8 @@ jobs:
       if: runner.os != 'Windows'
       run: |
         if [ "$RUNNER_OS" == "Linux" ]; then
-          sudo apt-get update && sudo apt-get install -y python3-tk libtk8.6 ccache libgl1-mesa-glx
+          sudo apt-get update
+          sudo apt-get install -y python3-tk libtk8.6 ccache libgl1 build-essential patchelf
         elif [ "$RUNNER_OS" == "macOS" ]; then
           export HOMEBREW_NO_REQUIRE_TAP_TRUST=1
           brew install python-tk
@@ -37,7 +38,7 @@ jobs:
 
     - name: Install Python Dependencies
       run: |
-        pip install --upgrade pip
+        python -m pip install --upgrade pip
         pip install -r requirements.txt "nuitka[onefile]" ordered-set zstandard
 
     # WINDOWS BUILD
