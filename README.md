@@ -149,7 +149,7 @@ Build high-resolution temporal grid figures comparing treatment conditions acros
 <img src="assets/carcinometer_matrix_editor_screenshot.png" alt="Interactive Matrix Customizer" width="750">
 <br>
 <img src="assets/carcinometer_Morphological_Kinetics_Matrix_Sample.png" alt="High-Resolution Kinetics Grid Output" width="700">
-<p><em>Exported 300 DPI Kinetics Image Matrix accompanied by an automated structured audit log file.</em></p>
+<p><em>Exported Kinetics Image Matrix accompanied by an automated structured audit log file.</em></p>
 </div>
 
 <br>
