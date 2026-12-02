@@ -6,7 +6,15 @@ on:
       version_tag:
         description: 'Version Tag'
         required: true
-        default: 'v1.0'
+        default: 'v1.1.0'
+      release_type:
+        description: 'Release type'
+        type: choice
+        required: true
+        default: 'release'
+        options:
+          - release
+          - prerelease
 
 jobs:
   build:
@@ -45,8 +53,8 @@ jobs:
     - name: Compile Windows
       if: matrix.os == 'windows-latest'
       run: |
-        python -m nuitka --standalone --onefile --enable-plugin=tk-inter --include-package=sklearn --include-package=seaborn --include-package=matplotlib --include-module=pandas.plotting._matplotlib --include-package-data=ttkthemes --noinclude-pytest-mode=nofollow --noinclude-unittest-mode=nofollow --windows-console-mode=disable --windows-icon-from-ico=icon.ico --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=CarcinoArt.png=CarcinoArt.png --include-data-files=icon.ico=icon.ico --windows-company-name="InflammaHUB (IBCCF/UFRJ)" --windows-product-name="CarcinoMeter" --windows-file-version=1.0.1 --windows-product-version=1.0.1.0 --output-filename=CarcinoMeter_Windows.exe --assume-yes-for-downloads CarcinoMeter_launcher.py
-            
+        python -m nuitka --standalone --onefile --enable-plugin=tk-inter --include-package=sklearn --include-package=seaborn --include-package=matplotlib --include-module=pandas.plotting._matplotlib --include-package-data=ttkthemes --noinclude-pytest-mode=nofollow --noinclude-unittest-mode=nofollow --windows-console-mode=disable --windows-icon-from-ico=icon.ico --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=CarcinoArt.png=CarcinoArt.png --include-data-files=icon.ico=icon.ico --windows-company-name="InflammaHUB (IBCCF/UFRJ)" --windows-product-name="CarcinoMeter" --windows-file-version=1.1.0 --windows-product-version=1.1.0.0 --output-filename=CarcinoMeter_Windows.exe --assume-yes-for-downloads CarcinoMeter_launcher.py
+
     # LINUX BUILD
     - name: Compile Linux
       if: matrix.os == 'ubuntu-latest'
@@ -58,9 +66,9 @@ jobs:
       if: matrix.os == 'macos-latest'
       run: |
         export MACOSX_DEPLOYMENT_TARGET=11.0
-        python -m nuitka --standalone --enable-plugin=tk-inter --include-package=sklearn --include-package=seaborn --include-package=matplotlib --include-module=pandas.plotting._matplotlib --noinclude-pytest-mode=nofollow --noinclude-unittest-mode=nofollow --macos-create-app-bundle --macos-app-name="CarcinoMeter_MacOS" --macos-app-icon=icon.icns --output-dir=output_bundle --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=CarcinoArt.png=CarcinoArt.png --include-data-files=icon.ico=icon.ico --assume-yes-for-downloads CarcinoMeter_launcher.py
+        python -m nuitka --standalone --enable-plugin=tk-inter --include-package=sklearn --include-package=seaborn --include-package=matplotlib --include-module=pandas.plotting._matplotlib --noinclude-pytest-mode=nofollow --noinclude-unittest-mode=nofollow --macos-create-app-bundle --macos-app-name="CarcinoMeter_MacOS" --output-dir=output_bundle --include-package-data=ttkthemes --include-data-files=CarcinoHelp.html=CarcinoHelp.html --include-data-files=CarcinoArt.png=CarcinoArt.png --include-data-files=icon.png=icon.png --assume-yes-for-downloads CarcinoMeter_launcher.py
         cd output_bundle
-        if [ -d "CarcinoMeter_launcher.app" ]; then
+        if [ -d "CarcinoMeter_launcher.app" ] && [ ! -d "CarcinoMeter_MacOS.app" ]; then
           mv CarcinoMeter_launcher.app CarcinoMeter_MacOS.app
         fi
         zip -r ../CarcinoMeter_MacOS.zip CarcinoMeter_MacOS.app
@@ -92,7 +100,8 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.version_tag }}
           name: CarcinoMeter ${{ github.event.inputs.version_tag }}
-          body: "Official release of CarcinoMeter. Built automatically for Windows, Linux, and macOS."
+          body: "Release (${{ github.event.inputs.release_type }}) of CarcinoMeter. Built automatically for Windows, Linux, and macOS."
+          prerelease: ${{ github.event.inputs.release_type == 'prerelease' }}
           files: |
             ./artifacts/CarcinoMeter_Windows.exe
             ./artifacts/CarcinoMeter_Linux.bin
