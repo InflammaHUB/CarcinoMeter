@@ -1,5 +1,5 @@
 # =============================================================================
-# INFLAMMAHUB: CarcinoMeter (v1.0)
+# INFLAMMAHUB: CarcinoMeter (v1.1)
 # Author: Beatriz Carvalho <beacarvalho@biof.ufrj.br>
 # Description: Advanced image analysis tool for organoids and spheroids quantification.
 # =============================================================================
@@ -37,7 +37,7 @@ from tkinter import colorchooser
 # =============================================================================
 # 2. GLOBAL VARIABLES
 # =============================================================================
-version = '1.0.1 (Public Release)'
+version = '1.1.0'
 
 # =============================================================================
 # 3. UTILITY FUNCTIONS
@@ -407,7 +407,7 @@ class QueueLogger(logging.Handler):
 # 5. CORE IMAGE PROCESSING LOGIC
 # The main objective of the application: detects and measures spheroids
 # =============================================================================
-def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_dir, save_output=True, out_color="color", draw_scale_bar=True, scale_bar_mm=1.0, save_clean_image=True, processing_mode="Automatic", analysis_mode="brightfield", ui_mode="Isolated Spheroid (One per image)"):
+def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_dir, save_output=True, out_color="color", draw_scale_bar=True, scale_bar_mm=1.0, save_clean_image=True, processing_mode="Automatic", analysis_mode="brightfield", ui_mode="Isolated Spheroid (One per image)", denoise_filter="bilateral"):
     """
     Core computer algorithm. Applies custom bilateral filtering, dynamic Otsu thresholding, and morphological operations to segment and measure organoid/spheroid structures.
     Returns:
@@ -425,7 +425,12 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
     small_bg = cv2.GaussianBlur(small_gray, (0, 0), sigmaX=15, sigmaY=15)
     background = cv2.resize(small_bg, (w, h), interpolation=cv2.INTER_LINEAR)
     flatfield = cv2.divide(gray_sphe, background, scale=255)
-    blur_sphe = cv2.bilateralFilter(flatfield, 9, 75, 75)
+    if str(denoise_filter).lower() == "gaussian":
+        used_filter_label = "Gaussian"
+        blur_sphe = cv2.GaussianBlur(flatfield, (9, 9), 0)
+    else:
+        used_filter_label = "Bilateral"
+        blur_sphe = cv2.bilateralFilter(flatfield, 9, 75, 75)
 
     if analysis_mode == "fluorescence":
         _, thresh_sphe = cv2.threshold(blur_sphe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
@@ -551,7 +556,7 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
                 cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (169,169,169), 4) 
                 cv2.putText(visual_img, text, (tx, y_pos), font, 0.8, (0,0,0), 3) 
 
-            row_result = {"Image": file_origin, "Analysis_Mode": ui_mode, "Processing_Type": processing_mode, "Object_ID": "01", "Area_px": area_px}
+            row_result = {"Image": file_origin, "Analysis_Mode": ui_mode, "Processing_Type": processing_mode, "Filter": used_filter_label, "Object_ID": "01", "Area_px": area_px}
             f = mm_per_pixel
             if f > 0: row_result["Area_mm2"] = area_px * (f**2)
             row_result["Diameter_px"] = diam_px
@@ -646,7 +651,7 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
                     cv2.putText(visual_img, text, (tx, y_pos), font, 0.55, (169,169,169), 3) 
                     cv2.putText(visual_img, text, (tx, y_pos), font, 0.55, (0,0,255), 2)
 
-                row_result = {"Image": file_origin, "Analysis_Mode": ui_mode, "Processing_Type": processing_mode, "Object_ID": obj_id, "Area_px": area_px}
+                row_result = {"Image": file_origin, "Analysis_Mode": ui_mode, "Processing_Type": processing_mode, "Filter": used_filter_label, "Object_ID": obj_id, "Area_px": area_px}
                 f = mm_per_pixel
                 if f > 0: row_result["Area_mm2"] = area_px * (f**2)
                 row_result["Diameter_px"] = diam_px
@@ -1063,6 +1068,7 @@ def load_and_group_carcinometer_sheets(file_paths):
         "Image": "Image",
         "Spreadsheet": "Spreadsheet",
         "Processing_Type": "Processing_Type",
+        "Filter": "Filter",
         "Object_ID": "Object_ID",
         "Circularity": "Circularity",
         "Roughness": "Roughness",
@@ -1094,6 +1100,11 @@ def load_and_group_carcinometer_sheets(file_paths):
 
   master_df = pd.concat(processed_dfs, ignore_index=True)
 
+  if "Filter" not in master_df.columns:
+    master_df["Filter"] = "Bilateral"
+  else:
+    master_df["Filter"] = master_df["Filter"].fillna("Bilateral")
+
   if used_pixel_units:
     print("\n[WARNING] One or more spreadsheets lacked pixel-to-mm calibration factors.")
     print("Metrics for uncalibrated images were calculated in Pixels (px).\n")
@@ -1111,10 +1122,12 @@ def apply_group_mapping(master_df, mapping_dict, confirm_discard=True):
   df["Group"] = None
   df["Treatment"] = None
   df["Time"] = None
+  df["Experiment"] = None
   lookup_map = {}
   for entry_key, meta in mapping_dict.items():
     treatment = meta.get("Treatment", "Unknown_Treatment").strip()
     time_raw = meta.get("Time", None)
+    exp_val = meta.get("Experiment", "").strip()
 
     if time_raw and str(time_raw).strip():
       time_point = str(time_raw).strip()
@@ -1129,6 +1142,7 @@ def apply_group_mapping(master_df, mapping_dict, confirm_discard=True):
           "Group": group_name,
           "Treatment": treatment,
           "Time": time_point,
+          "Experiment": exp_val,
       }
 
   for idx, row in df.iterrows():
@@ -1141,6 +1155,7 @@ def apply_group_mapping(master_df, mapping_dict, confirm_discard=True):
       df.at[idx, "Group"] = lookup_map[key]["Group"]
       df.at[idx, "Treatment"] = lookup_map[key]["Treatment"]
       df.at[idx, "Time"] = lookup_map[key]["Time"]
+      df.at[idx, "Experiment"] = lookup_map[key]["Experiment"]
 
   unassigned_mask = df["Group"].isna()
   cleaned_df = df[~unassigned_mask].copy()
@@ -1150,7 +1165,9 @@ def apply_group_mapping(master_df, mapping_dict, confirm_discard=True):
       "Image",
       "Spreadsheet",
       "Processing_Type",
+      "Filter",
       "Object_ID",
+      "Experiment",
       "Group",
       "Treatment",
       "Time",
@@ -1204,7 +1221,6 @@ def compute_spheroid_pca(cleaned_df, features=None):
   if features is None:
     target_features = [
         "Area",
-        "Perimeter",
         "Circularity",
         "Roughness",
         "Aspect_Ratio",
@@ -1245,6 +1261,7 @@ def compute_spheroid_pca(cleaned_df, features=None):
   print(loadings_df.round(4).to_string())
   print("-" * 40 + "\n")
 
+  df.attrs["explained_variance_ratio"] = exp_var.tolist()
   raw_bytes = df.to_csv(index=False).encode("utf-8")
   df.attrs["DigitalSeal"] = hashlib.sha256(raw_bytes).hexdigest()
 
@@ -1272,38 +1289,73 @@ def run_full_spheroid_pipeline(pca_df, loadings_df=None, control_group=None, sav
 
   if loadings_df is not None:
       loadings_path = out_path / "PCA_Loadings.txt"
+      exp_var = df.attrs.get("explained_variance_ratio", None)
+      var_summary = ""
+      if exp_var is not None and len(exp_var) >= 2:
+          pc1_pct = float(exp_var[0]) * 100.0
+          pc2_pct = float(exp_var[1]) * 100.0
+          cum_pct = pc1_pct + pc2_pct
+          var_summary = (
+              "Explained Variance Summary:\n"
+              f"  PC1: {pc1_pct:.2f}%\n"
+              f"  PC2: {pc2_pct:.2f}%\n"
+              f"  Cumulative (PC1 + PC2): {cum_pct:.2f}%\n\n"
+              )
       header = (
           "============================================================\n"
           "             CARCINOMETER: PCA VARIABLE LOADINGS            \n"
           f"Generated on: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
           "============================================================\n\n"
+          f"{var_summary}"
           "Feature weights (contributions) for PC1 and PC2:\n\n"
       )
-      with open(loadings_path, "w", encoding="utf-8") as f:
-          f.write(header + loadings_df.round(5).to_string() + "\n")
-      print(f"[SUCCESS] PCA Loadings report saved to: {loadings_path}\n")
+      try:
+          with open(loadings_path, "w", encoding="utf-8") as f:
+              f.write(header + loadings_df.round(5).to_string() + "\n")
+          print(f"[SUCCESS] PCA Loadings report saved to: {loadings_path}\n")
+      except Exception as e:
+          print(f"[WARNING] Failed to save PCA Loadings report: {e}\n")
 
       if save_plots:
-          fig, axes = plt.subplots(1, 2, figsize=(10, 4), dpi=300, sharey=True)
-          loadings_df["PC1_Loading"].plot(kind="barh", ax=axes[0], color="#2b5c8f")
-          axes[0].set_title("PC1 Loadings (Weights)", fontweight="bold")
-          axes[0].axvline(0, color="gray", linestyle="--", linewidth=0.8)
-          axes[0].set_xlabel("Contribution / Weight")
-          loadings_df["PC2_Loading"].plot(kind="barh", ax=axes[1], color="#e07a5f")
-          axes[1].set_title("PC2 Loadings (Weights)", fontweight="bold")
-          axes[1].axvline(0, color="gray", linestyle="--", linewidth=0.8)
-          axes[1].set_xlabel("Contribution / Weight")
+          import matplotlib
+          prev_backend = matplotlib.get_backend()
+          try:
+              plt.switch_backend("Agg")
+          except Exception:
+              prev_backend = None 
+          fig = None
+          try:
+              print("[PLOT] Rendering PCA_Loadings_Plot.png...")
+              fig, axes = plt.subplots(1, 2, figsize=(10, 4), dpi=300, sharey=True)
+              loadings_df["PC1_Loading"].plot(kind="barh", ax=axes[0], color="#2b5c8f")
+              axes[0].set_title("PC1 Loadings (Weights)", fontweight="bold")
+              axes[0].axvline(0, color="gray", linestyle="--", linewidth=0.8)
+              axes[0].set_xlabel("Contribution / Weight")
+              loadings_df["PC2_Loading"].plot(kind="barh", ax=axes[1], color="#e07a5f")
+              axes[1].set_title("PC2 Loadings (Weights)", fontweight="bold")
+              axes[1].axvline(0, color="gray", linestyle="--", linewidth=0.8)
+              axes[1].set_xlabel("Contribution / Weight")
 
-          plt.tight_layout()
-          fig_path = out_path / "PCA_Loadings_Plot.png"
-          fig.savefig(fig_path, bbox_inches="tight")
-          plt.close(fig)
-          inject_png_metadata(fig_path, "PCA Variable Loadings plot.")
+              plt.tight_layout()
+              fig_path = out_path / "PCA_Loadings_Plot.png"
+              fig.savefig(fig_path, bbox_inches="tight")
+              inject_png_metadata(fig_path, "PCA Variable Loadings plot.")
+              print("[PLOT] PCA_Loadings_Plot.png saved.")
+          except Exception as e:
+              print(f"[WARNING] Error rendering PCA_Loadings_Plot.png: {e}")
+          finally:
+              if fig is not None:
+                  plt.close(fig)
+              if prev_backend and prev_backend.lower() != "agg":
+                  try:
+                      plt.switch_backend(prev_backend)
+                  except Exception:
+                      pass
 
-  df["Time_Num"] = (df["Time"].astype(str).str.replace(",", ".", regex=False).str.extract(r"(\d+(?:\.\d+)?)")[0].astype(float).fillna(0))
-  y_metric = "PC1"
-  y_label = "PC1 Score"
-  ref_text = "Baseline"
+  df["Time_Num"] = (
+      df["Time"].astype(str).str.replace(",", ".", regex=False)
+      .str.extract(r"(\d+(?:\.\d+)?)")[0].astype(float).fillna(0)
+  )
 
   if control_group and control_group in df["Treatment"].values:
     ctrl_df = df[df["Treatment"] == control_group]
@@ -1313,137 +1365,153 @@ def run_full_spheroid_pipeline(pca_df, loadings_df=None, control_group=None, sav
     if not ctrl_t0_values.empty:
       baseline_mean = ctrl_t0_values.mean()
       df["Delta_PC1_T0"] = df["PC1"] - baseline_mean
-      y_metric = "Delta_PC1_T0"
-      y_label = f"Δ PC1 (Relative to {control_group})"
-      ref_text = f"{control_group} (T0 Baseline = 0)"
       print(f"[NORMALIZATION] Baseline anchored to '{control_group}' at Time {min_time} (Mean PC1 = {baseline_mean:.4f})\n")
-  
+
   sns.set_theme(style="ticks", palette="deep")
   x_pad = (df["PC1"].max() - df["PC1"].min()) * 0.1
   y_pad = (df["PC2"].max() - df["PC2"].min()) * 0.1
   x_limits = (df["PC1"].min() - x_pad, df["PC1"].max() + x_pad)
   y_limits = (df["PC2"].min() - y_pad, df["PC2"].max() + y_pad)
   unique_trts = sorted([t for t in df["Treatment"].dropna().unique().tolist() if str(t)])
-  palette = sns.color_palette("deep", n_colors=len(unique_trts))
+  palette = sns.color_palette("deep", n_colors=max(1, len(unique_trts)))
   trt_colors = dict(zip(unique_trts, palette))
+
   if save_plots:
+    import matplotlib
+    prev_backend = matplotlib.get_backend()
+    try:
+      plt.switch_backend("Agg")
+    except Exception:
+      prev_backend = None
 
-  # Plot 1: PCA Global Trajectory Plot
-    fig, ax = plt.subplots(figsize=(9, 7), dpi=300)
-    sns.scatterplot(
-        data=df,
-        x="PC1",
-        y="PC2",
-        hue="Treatment",
-        alpha=0.15,
-        s=40,
-        legend=False,
-        ax=ax
-    )
-
-    centroids = (
-        df.groupby(["Treatment", "Time", "Time_Num"], as_index=False)[["PC1", "PC2"]]
-        .mean()
-        .sort_values("Time_Num")
-    )
-    for trt, group in centroids.groupby("Treatment"):
-        c = trt_colors[trt]
-        pts = group[["PC1", "PC2", "Time"]].values
-        ax.scatter(
-            group["PC1"], 
-            group["PC2"], 
-            color=c, 
-            s=120, 
-            edgecolor="black", 
-            linewidth=1.2, 
-            zorder=4, 
-            label=trt
+    try:
+      # Plot 1: PCA Global Trajectory Plot
+      fig = None
+      try:
+        print("[PLOT] Rendering PCA_Trajectory_Map.png...")
+        fig, ax = plt.subplots(figsize=(9, 7), dpi=300)
+        sns.scatterplot(
+            data=df,
+            x="PC1",
+            y="PC2",
+            hue="Treatment",
+            alpha=0.15,
+            s=40,
+            legend=False,
+            ax=ax
         )
-        for i in range(len(pts) - 1):
-            p_start = pts[i]
-            p_end = pts[i+1]
-            ax.annotate(
-                "",
-                xy=(p_end[0], p_end[1]),
-                xytext=(p_start[0], p_start[1]),
-                arrowprops=dict(
-                    arrowstyle="-|>", 
-                    color=c, 
-                    lw=2.2, 
-                    mutation_scale=15, 
-                    linestyle="-",
-                    alpha=0.85
-                ),
-                zorder=3
+
+        centroids = (
+            df.groupby(["Treatment", "Time", "Time_Num"], as_index=False)[["PC1", "PC2"]]
+            .mean()
+            .sort_values("Time_Num")
+        )
+        for trt, group in centroids.groupby("Treatment"):
+            c = trt_colors.get(trt, "#1f77b4")
+            pts = group[["PC1", "PC2", "Time"]].values
+            ax.scatter(
+                group["PC1"],
+                group["PC2"],
+                color=c,
+                s=120,
+                edgecolor="black",
+                linewidth=1.2,
+                zorder=4,
+                label=trt
             )
-        for row in pts:
-            ax.scatter(row[0], row[1], color=c, s=280, edgecolor="black", linewidth=1.2, zorder=4)
-            time_label = str(row[2]).replace("Day ", "D").replace("day", "D")
-            ax.text(
-                row[0], 
-                row[1], 
-                time_label, 
-                fontsize=7, 
-                fontweight="bold", 
-                color="white",
-                ha="center", 
-                va="center", 
-                zorder=5
-            )
-    
-    ax.axvline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
-    ax.axhline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
-    ax.set_xlim(x_limits)
-    ax.set_ylim(y_limits)
-    ax.set_title("Morphological Trajectory Map", fontsize=13, fontweight="bold")
-    ax.set_xlabel("PC1 Score (Morphological Index)")
-    ax.set_ylabel("PC2 Score")
-    ax.legend(bbox_to_anchor=(1.05, 1), loc='upper left', title="Treatments")
-    sns.despine()
+            for i in range(len(pts) - 1):
+                p_start = pts[i]
+                p_end = pts[i+1]
+                ax.annotate(
+                    "",
+                    xy=(p_end[0], p_end[1]),
+                    xytext=(p_start[0], p_start[1]),
+                    arrowprops=dict(
+                        arrowstyle="-|>",
+                        color=c,
+                        lw=2.2,
+                        mutation_scale=15,
+                        linestyle="-",
+                        alpha=0.85
+                    ),
+                    zorder=3
+                )
+            for row in pts:
+                ax.scatter(row[0], row[1], color=c, s=280, edgecolor="black", linewidth=1.2, zorder=4)
+                time_label = str(row[2]).replace("Day ", "D").replace("day", "D")
+                ax.text(
+                    row[0],
+                    row[1],
+                    time_label,
+                    fontsize=7,
+                    fontweight="bold",
+                    color="white",
+                    ha="center",
+                    va="center",
+                    zorder=5
+                )
 
-    fig_path = out_path / "PCA_Trajectory_Map.png"
-    fig.savefig(fig_path, bbox_inches="tight")
-    plt.close(fig)
-    inject_png_metadata(fig_path, "Morphological Trajectory Map with Centroid Vectors.")
+        ax.axvline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
+        ax.axhline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
+        ax.set_xlim(x_limits)
+        ax.set_ylim(y_limits)
+        ax.set_title("Morphological Trajectory Map", fontsize=13, fontweight="bold")
+        ax.set_xlabel("PC1 Score (Morphological Index)")
+        ax.set_ylabel("PC2 Score")
+        ax.legend(bbox_to_anchor=(1.05, 1), loc='upper left', title="Treatments")
+        sns.despine()
 
-  # Plot 2: PCA Confidence Ellipses & Biplot Vectors
-    fig, ax = plt.subplots(figsize=(9.5, 7.5), dpi=300)
-    sns.scatterplot(
-        data=df,
-        x="PC1",
-        y="PC2",
-        hue="Treatment",
-        hue_order=unique_trts,
-        palette=trt_colors,
-        s=50,
-        edgecolor="black",
-        linewidth=0.5,
-        alpha=0.8,
-        ax=ax
-    )
+        fig_path = out_path / "PCA_Trajectory_Map.png"
+        fig.savefig(fig_path, bbox_inches="tight")
+        inject_png_metadata(fig_path, "Morphological Trajectory Map with Centroid Vectors.")
+        print("[PLOT] PCA_Trajectory_Map.png saved.")
+      except Exception as e:
+        print(f"[WARNING] Error rendering PCA_Trajectory_Map.png: {e}")
+      finally:
+        if fig is not None:
+          plt.close(fig)
 
-    for trt in unique_trts:
-        sub = df[df["Treatment"] == trt]
-        c = trt_colors[trt]
-        draw_confidence_ellipse(sub["PC1"], sub["PC2"], ax, edgecolor=c, linewidth=2.0, alpha=0.9, linestyle="-")
+      # Plot 2: PCA Confidence Ellipses & Biplot Vectors
+      fig = None
+      try:
+        print("[PLOT] Rendering PCA_Confidence_Ellipses.png...")
+        fig, ax = plt.subplots(figsize=(9.5, 7.5), dpi=300)
+        sns.scatterplot(
+            data=df,
+            x="PC1",
+            y="PC2",
+            hue="Treatment",
+            hue_order=unique_trts,
+            palette=trt_colors,
+            s=50,
+            edgecolor="black",
+            linewidth=0.5,
+            alpha=0.8,
+            ax=ax
+        )
 
-    if loadings_df is not None:
-        scale_pc1 = max(abs(df["PC1"].min()), abs(df["PC1"].max())) * 0.75
-        scale_pc2 = max(abs(df["PC2"].min()), abs(df["PC2"].max())) * 0.75
+        for trt in unique_trts:
+            sub = df[df["Treatment"] == trt]
+            c = trt_colors.get(trt, "#1f77b4")
+            draw_confidence_ellipse(sub["PC1"], sub["PC2"], ax, edgecolor=c, linewidth=2.0, alpha=0.9, linestyle="-")
 
-        for feat, row in loadings_df.iterrows():
-            col_pc1 = "PC1_Loading" if "PC1_Loading" in row else "PC1"
-            col_pc2 = "PC2_Loading" if "PC2_Loading" in row else "PC2"
-            lx = row[col_pc1] * scale_pc1
-            ly = row[col_pc2] * scale_pc2
-            ax.annotate(
+        if loadings_df is not None:
+            scale_pc1 = max(abs(df["PC1"].min()), abs(df["PC1"].max())) * 0.75
+            scale_pc2 = max(abs(df["PC2"].min()), abs(df["PC2"].max())) * 0.75
+
+            for feat, row in loadings_df.iterrows():
+                col_pc1 = "PC1_Loading" if "PC1_Loading" in row else "PC1"
+                col_pc2 = "PC2_Loading" if "PC2_Loading" in row else "PC2"
+                lx = row[col_pc1] * scale_pc1
+                ly = row[col_pc2] * scale_pc2
+                ax.annotate(
                     "",
                     xy=(lx, ly),
                     xytext=(0, 0),
                     arrowprops=dict(arrowstyle="->", color="#B22222", lw=1.8, mutation_scale=12),
                     zorder=6
                 )
-            ax.text(
+                ax.text(
                     lx * 1.12,
                     ly * 1.12,
                     str(feat),
@@ -1456,57 +1524,82 @@ def run_full_spheroid_pipeline(pca_df, loadings_df=None, control_group=None, sav
                     bbox=dict(boxstyle="round,pad=0.2", facecolor="white", edgecolor="#B22222", alpha=0.85, lw=0.6)
                 )
 
-    ax.axvline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
-    ax.axhline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
-    ax.set_xlim(x_limits)
-    ax.set_ylim(y_limits)
-    ax.set_title("PCA 95% Confidence Ellipses & Biplot Loadings", fontsize=13, fontweight="bold")
-    ax.set_xlabel("PC1 Score (Morphological Index)")
-    ax.set_ylabel("PC2 Score")
-    ax.legend(bbox_to_anchor=(1.05, 1), loc='upper left', title="Treatments")
-    sns.despine()
+        ax.axvline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
+        ax.axhline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
+        ax.set_xlim(x_limits)
+        ax.set_ylim(y_limits)
+        ax.set_title("PCA 95% Confidence Ellipses & Biplot Loadings", fontsize=13, fontweight="bold")
+        ax.set_xlabel("PC1 Score (Morphological Index)")
+        ax.set_ylabel("PC2 Score")
+        ax.legend(bbox_to_anchor=(1.05, 1), loc='upper left', title="Treatments")
+        sns.despine()
 
-    fig_path = out_path / "PCA_Confidence_Ellipses.png"
-    fig.savefig(fig_path, bbox_inches="tight")
-    plt.close(fig)
-    inject_png_metadata(fig_path, "PCA 95% Confidence Ellipses Biplot.")
+        fig_path = out_path / "PCA_Confidence_Ellipses.png"
+        fig.savefig(fig_path, bbox_inches="tight")
+        inject_png_metadata(fig_path, "PCA 95% Confidence Ellipses Biplot.")
+        print("[PLOT] PCA_Confidence_Ellipses.png saved.")
+      except Exception as e:
+        print(f"[WARNING] Error rendering PCA_Confidence_Ellipses.png: {e}")
+      finally:
+        if fig is not None:
+          plt.close(fig)
 
-  # Plot 3: Hierarchical Clustered Heatmap
-    feat_cols = [c for c in ["Area", "Perimeter", "Circularity", "Roughness", "Aspect_Ratio"] if c in df.columns]
-    if len(feat_cols) >= 2:
-        if "Time_Num" not in df.columns and "Time" in df.columns:
-                df["Time_Num"] = df["Time"].astype(str).str.replace(",", ".", regex=False).str.extract(r"(\d+(?:\.\d+)?)")[0].astype(float).fillna(0)
-        grouped = df.groupby(["Treatment", "Time", "Time_Num"])[feat_cols].mean().reset_index()
-        grouped = grouped.sort_values(by=["Treatment", "Time_Num"])
-        grouped["Condition"] = grouped["Treatment"].astype(str) + " (" + grouped["Time"].astype(str) + ")"
-        mat_data = grouped.set_index("Condition")[feat_cols]
-        z_means = (mat_data - mat_data.mean()) / mat_data.std().replace(0, 1)
-        g = sns.clustermap(
-            z_means,
-            row_cluster=False,
-            col_cluster=True,
-            cmap="vlag",
-            figsize=(8.5, 7.5),
-            dendrogram_ratio=(0.15, 0.2),
-            cbar_pos=(0.02, 0.8, 0.03, 0.15),
-            linewidths=0.5,
-            yticklabels=True,
-            xticklabels=True
-          )
-        g.ax_heatmap.set_title("Hierarchical Morphological ClusterMap", fontsize=12, fontweight="bold", pad=20)
-        g.ax_heatmap.set_xlabel("Morphometric Features")
-        g.ax_heatmap.set_ylabel("Experimental Conditions")
+      # Plot 3: Hierarchical Clustered Heatmap
+      feat_cols = [c for c in ["Area", "Perimeter", "Circularity", "Roughness", "Aspect_Ratio"] if c in df.columns]
+      if len(feat_cols) >= 2:
+        g = None
+        try:
+          print("[PLOT] Rendering PCA_Hierarchical_Heatmap.png...")
+          for col in feat_cols:
+            df[col] = pd.to_numeric(df[col].astype(str).str.replace(",", ".", regex=False),errors="coerce")
+          if "Time_Num" not in df.columns and "Time" in df.columns:
+              df["Time_Num"] = df["Time"].astype(str).str.replace(",", ".", regex=False).str.extract(r"(\d+(?:\.\d+)?)")[0].astype(float).fillna(0)
+          grouped = df.groupby(["Treatment", "Time", "Time_Num"])[feat_cols].mean().reset_index()
+          grouped = grouped.sort_values(by=["Treatment", "Time_Num"])
+          grouped["Condition"] = grouped["Treatment"].astype(str) + " (" + grouped["Time"].astype(str) + ")"
+          mat_data = grouped.set_index("Condition")[feat_cols]
+          if len(mat_data) >= 2:
+              z_means = (mat_data - mat_data.mean()) / mat_data.std().replace(0, 1)
+              g = sns.clustermap(
+                  z_means,
+                  row_cluster=False,
+                  col_cluster=True,
+                  cmap="vlag",
+                  figsize=(8.5, 7.5),
+                  dendrogram_ratio=(0.15, 0.2),
+                  cbar_pos=(0.02, 0.8, 0.03, 0.15),
+                  linewidths=0.5,
+                  yticklabels=True,
+                  xticklabels=True
+              )
+              g.ax_heatmap.set_title("Hierarchical Morphological ClusterMap", fontsize=12, fontweight="bold", pad=20)
+              g.ax_heatmap.set_xlabel("Morphometric Features")
+              g.ax_heatmap.set_ylabel("Experimental Conditions")
 
-        fig_path = out_path / "PCA_Hierarchical_Heatmap.png"
-        g.savefig(fig_path, bbox_inches="tight")
-        plt.close(g.figure)
-        inject_png_metadata(fig_path, "Hierarchical Clustering Heatmap.")
+              fig_path = out_path / "PCA_Hierarchical_Heatmap.png"
+              g.savefig(fig_path, bbox_inches="tight")
+              inject_png_metadata(fig_path, "Hierarchical Clustering Heatmap.")
+              print("[PLOT] PCA_Hierarchical_Heatmap.png saved.")
+          else:
+              print("[INFO] Skipped PCA_Hierarchical_Heatmap.png (fewer than 2 conditions).")
+        except Exception as e:
+          print(f"[WARNING] Error rendering PCA_Hierarchical_Heatmap.png: {e}")
+        finally:
+          if g is not None and getattr(g, "figure", None) is not None:
+              plt.close(g.figure)
+    finally:
+      if prev_backend and prev_backend.lower() != "agg":
+        try:
+          plt.switch_backend(prev_backend)
+        except Exception:
+          pass
 
   final_df = df.copy()
   raw_bytes = final_df.to_csv(index=False).encode("utf-8")
   final_df.attrs["DigitalSeal"] = hashlib.sha256(raw_bytes).hexdigest()
 
   audit_csv_path = out_path / f"{exp_name}_Analysis.csv"
+  print(f"[CSV] Exporting {audit_csv_path}...")
   save_secured_dataframe(final_df, audit_csv_path, csv_format=csv_format)
   print(f"[SUCCESS] Audit spreadsheet exported to: {audit_csv_path}\n")
 
@@ -1833,13 +1926,15 @@ class MatrixEditorWindow(tk.Toplevel):
                     h, w = im_gray.shape[:2]
                     state = self.cell_states[key]
                     im_adj = cv2.convertScaleAbs(im_gray, alpha=state["con"], beta=state["bri"])
-                    crop_w, crop_h = int(w * z), int(h * z)
-                    cx_im = (w // 2) - int(state["dx"] * (crop_w / cell_size))
-                    cy_im = (h // 2) - int(state["dy"] * (crop_h / cell_size))
-                    padded = cv2.copyMakeBorder(im_adj, crop_h, crop_h, crop_w, crop_w, cv2.BORDER_REPLICATE)
-                    p_cx, p_cy = cx_im + crop_w, cy_im + crop_h
-                    x1, y1 = max(0, p_cx - crop_w // 2), max(0, p_cy - crop_h // 2)
-                    cropped = padded[y1:y1 + crop_h, x1:x1 + crop_w]
+                    base_side = min(h, w)
+                    crop_side = max(1, int(round(base_side * z)))
+                    cx_im = (w // 2) - int(state["dx"] * (crop_side / cell_size))
+                    cy_im = (h // 2) - int(state["dy"] * (crop_side / cell_size))
+                    padded = cv2.copyMakeBorder(im_adj, crop_side, crop_side, crop_side, crop_side, cv2.BORDER_REPLICATE)
+                    p_cx, p_cy = cx_im + crop_side, cy_im + crop_side
+                    x1 = max(0, p_cx - crop_side // 2)
+                    y1 = max(0, p_cy - crop_side // 2)
+                    cropped = padded[y1 : y1 + crop_side, x1 : x1 + crop_side]
                     resized = cv2.resize(cropped, (cell_size, cell_size), interpolation=cv2.INTER_LINEAR)
 
                     if r_idx == len(self.trts) - 1 and c_idx == len(self.times) - 1:
@@ -1850,12 +1945,12 @@ class MatrixEditorWindow(tk.Toplevel):
                         
                         if is_calibrated_mm:
                             orig_mm_per_px = np.sqrt(area_df / area_px)
-                            effective_mm_per_px = orig_mm_per_px * (float(crop_w) / float(cell_size))
+                            effective_mm_per_px = orig_mm_per_px * (float(crop_side) / float(cell_size))
                             candidate_sizes = [0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0]
                             real_bar_mm = min(candidate_sizes, key=lambda s: abs(s - (cell_size * 0.22 * effective_mm_per_px)))
                             bar_px = int(round(real_bar_mm / effective_mm_per_px))
                         else:
-                            effective_px_ratio = float(crop_w) / float(cell_size)
+                            effective_px_ratio = float(crop_side) / float(cell_size)
                             candidate_sizes = [50, 100, 200, 500, 1000]
                             real_bar_px = min(candidate_sizes, key=lambda s: abs(s - (cell_size * 0.22 * effective_px_ratio)))
                             bar_px = int(round(real_bar_px / effective_px_ratio))
@@ -1915,15 +2010,31 @@ class MatrixEditorWindow(tk.Toplevel):
                     state = self.cell_states[key]
 
                     im_adj = cv2.convertScaleAbs(im_gray, alpha=state["con"], beta=state["bri"])
-                    crop_w, crop_h = int(w * z), int(h * z)
-                    cx_im = (w // 2) - int(state["dx"] * (crop_w / 140))
-                    cy_im = (h // 2) - int(state["dy"] * (crop_h / 140))
+                    base_side = min(h, w)
+                    crop_side = max(1, int(round(base_side * z)))
+                    cx_im = (w // 2) - int(state["dx"] * (crop_side / 140))
+                    cy_im = (h // 2) - int(state["dy"] * (crop_side / 140))
 
-                    padded = cv2.copyMakeBorder(im_adj, crop_h, crop_h, crop_w, crop_w, cv2.BORDER_REPLICATE)
-                    p_cx, p_cy = cx_im + crop_w, cy_im + crop_h
-                    cropped = padded[p_cy - crop_h // 2 : p_cy + crop_h // 2, p_cx - crop_w // 2 : p_cx + crop_w // 2]
-                    resized = cv2.resize(cropped, (target_cell, target_cell), interpolation=cv2.INTER_LANCZOS4)
-                    resized_3c = cv2.cvtColor(resized, cv2.COLOR_GRAY2BGR)
+                    padded = cv2.copyMakeBorder(im_adj, crop_side, crop_side, crop_side, crop_side, cv2.BORDER_REPLICATE)
+                    p_cx, p_cy = cx_im + crop_side, cy_im + crop_side
+                    cropped = padded[p_cy - crop_side // 2 : p_cy + crop_side // 2, p_cx - crop_side // 2 : p_cx + crop_side // 2]
+                    panel = np.full((target_cell, target_cell), 255, dtype=np.uint8)
+                    ch, cw = cropped.shape[:2]
+                    if ch > target_cell or cw > target_cell:
+                        fit_scale = min(target_cell / cw, target_cell / ch)
+                        new_w = max(1, int(round(cw * fit_scale)))
+                        new_h = max(1, int(round(ch * fit_scale)))
+                        patch = cv2.resize(cropped, (new_w, new_h), interpolation=cv2.INTER_LANCZOS4)
+                        display_span = float(new_w)
+                    else:
+                        patch = cropped
+                        new_h, new_w = ch, cw
+                        display_span = float(crop_side)
+
+                    y_off = (target_cell - new_h) // 2
+                    x_off = (target_cell - new_w) // 2
+                    panel[y_off : y_off + new_h, x_off : x_off + new_w] = patch
+                    resized_3c = cv2.cvtColor(panel, cv2.COLOR_GRAY2BGR)
 
                     if r_idx == len(self.trts) - 1 and c_idx == len(self.times) - 1:
                         font_sb = cv2.FONT_HERSHEY_SIMPLEX
@@ -1933,7 +2044,7 @@ class MatrixEditorWindow(tk.Toplevel):
                         is_calibrated_mm = (0.0 < area_df < 100.0) and (area_px is not None and area_px > 0)
                         if is_calibrated_mm:
                             orig_mm_per_px = np.sqrt(area_df / area_px)
-                            effective_mm_per_px = orig_mm_per_px * (float(crop_w) / float(target_cell))
+                            effective_mm_per_px = orig_mm_per_px * (float(crop_side) / display_span)
                             ideal_bar_px = target_cell * 0.22
                             ideal_mm = ideal_bar_px * effective_mm_per_px
                             candidate_sizes = [0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0]
@@ -1944,7 +2055,7 @@ class MatrixEditorWindow(tk.Toplevel):
                             else:
                                 sb_text = f"{real_bar_mm:g} mm"
                         else:
-                            effective_px_ratio = float(crop_w) / float(target_cell)
+                            effective_px_ratio = float(crop_side) / display_span
                             ideal_orig_px = (target_cell * 0.22) * effective_px_ratio
                             candidate_sizes = [50, 100, 200, 500, 1000]
                             real_bar_px = min(candidate_sizes, key=lambda s: abs(s - ideal_orig_px))
@@ -2055,6 +2166,8 @@ class CarcinoMeterApp:
         
         self.var_factor = tk.StringVar(master=self.root, value="0.0")
         self.var_folder = tk.StringVar(master=self.root)
+        self.var_filter = tk.StringVar(master=self.root, value="Bilateral")
+        self._last_valid_filter = "Bilateral"
         self.var_ext = tk.StringVar(master=self.root)
         self.var_csv = tk.StringVar(master=self.root, value="USA")
         self.var_mode = tk.StringVar(master=self.root, value="Brightfield")
@@ -2064,6 +2177,8 @@ class CarcinoMeterApp:
         self.var_scale_active = tk.BooleanVar(master=self.root, value=True)
         self.var_scale_len = tk.StringVar(master=self.root, value="1.0")
         self.var_clean_img = tk.BooleanVar(master=self.root, value=True)
+        self.bio_exp_view_mode = tk.StringVar(master=self.root, value="All Experiments (Combined)")
+        self.bio_exp_filter_var = tk.StringVar(master=self.root, value="All")
 
         self.img_list = []
         self.filtered_img_list = []
@@ -2095,6 +2210,7 @@ class CarcinoMeterApp:
         self.editor_ylim_min = tk.StringVar(master=self.root)
         self.editor_ylim_max = tk.StringVar(master=self.root)
         self.editor_font_size = tk.StringVar(master=self.root, value="11")
+        self.editor_show_pc_pct = tk.BooleanVar(master=self.root, value=False)
         
         self.f_bio_setup = None
         self.f_bio_dash = None
@@ -2213,6 +2329,10 @@ class CarcinoMeterApp:
         ttk.Combobox(g_frame, textvariable=self.var_mode, values=["Brightfield", "Fluorescence"], width=12, state="readonly").grid(row=2, column=1, sticky="e")
         ttk.Label(g_frame, text="Output Color:").grid(row=3, column=0, sticky="w", pady=2)
         ttk.Combobox(g_frame, textvariable=self.var_color, values=["Color", "Grayscale"], width=12, state="readonly").grid(row=3, column=1, sticky="e")
+        ttk.Label(g_frame, text="Denoise Filter:").grid(row=4, column=0, sticky="w", pady=2)
+        self.combo_filter = ttk.Combobox(g_frame, textvariable=self.var_filter, values=["Bilateral", "Gaussian", "Placeholder"], width=12, state="readonly")
+        self.combo_filter.grid(row=4, column=1, sticky="e")
+        self.combo_filter.bind("<<ComboboxSelected>>", self.on_filter_selected)
 
         self.sb_frame = ttk.Frame(self.set_frame); self.sb_frame.pack(fill=tk.X, pady=5)
         self.chk_scale = ttk.Checkbutton(self.sb_frame, text="Scale Bar", variable=self.var_scale_active, command=self.toggle_scale_entry)
@@ -2341,6 +2461,19 @@ class CarcinoMeterApp:
         else:
             self.entry_scale.config(state='disabled')
             self.chk_clean.config(state='disabled')
+
+    def on_filter_selected(self, event=None):
+        selected = self.var_filter.get()
+        if selected == "Placeholder":
+            messagebox.showinfo(
+                "Filter In Progress",
+                ("This filter is currently in progress. Reverting to default"),
+                parent=self.root,
+            )
+            self.var_filter.set("Bilateral")
+            self._last_valid_filter = "Bilateral"
+        else:
+            self._last_valid_filter = selected
     
     def _check_factor_state(self, *args):
         factor = self.get_safe_float(self.var_factor)
@@ -2585,6 +2718,15 @@ class CarcinoMeterApp:
         if not exp_name:
             exp_name = "Spheroid_Analysis"
 
+        csv_fmt = self.var_csv.get()
+        features = list(self.bio_chosen_features) if self.bio_chosen_features else None
+        ctrl_group = self.bio_selected_control
+        cleaned_df_snapshot = self.bio_cleaned_df.copy() if self.bio_cleaned_df is not None else None
+
+        if cleaned_df_snapshot is None or cleaned_df_snapshot.empty:
+            messagebox.showerror("Error", "No valid dataset available for PCA.")
+            return
+
         loading_win = tk.Toplevel(self.root)
         loading_win.title("Processing Bioanalysis")
         loading_win.geometry("420x130")
@@ -2595,39 +2737,37 @@ class CarcinoMeterApp:
         f_load = ttk.Frame(loading_win, padding=20)
         f_load.pack(fill=tk.BOTH, expand=True)
         ttk.Label(
-            f_load, 
-            text="Running statistical PCA and rendering figures...\nPlease wait.", 
-            font=("Arial", 10, "bold"), 
+            f_load,
+            text="Running statistical PCA and rendering figures...\nPlease wait.",
+            font=("Arial", 10, "bold"),
             justify=tk.CENTER
         ).pack(pady=(0, 10))
         prog_bar = ttk.Progressbar(f_load, mode='indeterminate', length=320)
         prog_bar.pack(pady=5)
         prog_bar.start(10)
-        self.root.update()
 
         self.btn_pca_back.config(state=tk.DISABLED)
         self.btn_pca_run.config(state=tk.DISABLED)
 
-        try:
-            print("-" * 40 + "\n")
-            print("RUNNING BIOANALYSIS PIPELINE...")
-            print("-" * 40 + "\n")
+        def close_loading_modal():
+            try:
+                prog_bar.stop()
+            except Exception:
+                pass
+            try:
+                if loading_win.winfo_exists():
+                    loading_win.grab_release()
+                    loading_win.destroy()
+            except Exception:
+                pass
+            try:
+                self.root.update_idletasks()
+            except Exception:
+                pass
 
-            pca_df, pca_model, scaler, loadings_df = compute_spheroid_pca(
-                self.bio_cleaned_df, 
-                features=self.bio_chosen_features
-            )
+        def on_success(final_df, loadings_df):
+            close_loading_modal()
             self.bio_loadings_df = loadings_df
-
-            final_df = run_full_spheroid_pipeline(
-                pca_df, 
-                loadings_df=loadings_df,
-                control_group=self.bio_selected_control, 
-                save_plots=True, 
-                output_dir=out_dir, 
-                exp_name=exp_name,
-                csv_format=self.var_csv.get()
-            )
             self.bio_pca_df = final_df
 
             self.btn_cust_traj.config(state=tk.NORMAL)
@@ -2635,37 +2775,56 @@ class CarcinoMeterApp:
             self.btn_cust_heatmap.config(state=tk.NORMAL)
             self.btn_cust_load.config(state=tk.NORMAL)
             self.btn_load_img_folders.config(state=tk.NORMAL)
-
-            try:
-                loading_win.grab_release()
-                loading_win.destroy()
-                self.root.update_idletasks()
-            except Exception:
-                pass
+            self.btn_pca_back.config(state=tk.NORMAL)
+            self.btn_pca_run.config(state=tk.NORMAL)
 
             print("[SUCCESS] All analysis outputs and authenticated plots generated successfully.\n")
             messagebox.showinfo("Success", "Analysis completed successfully!\n\nOpening output folder...")
 
-            if sys.platform == "win32":
-                os.startfile(out_dir)
-            elif sys.platform == "darwin":
-                import subprocess
-                subprocess.Popen(["open", out_dir])
-            else:
-                import subprocess
-                subprocess.Popen(["xdg-open", out_dir])
-
-        except Exception as e:
             try:
-                loading_win.grab_release()
-                loading_win.destroy()
-                self.root.update_idletasks()
-            except Exception:
-                pass
-            messagebox.showerror("Pipeline Error", f"An error occurred during analysis:\n{e}")
-            print(f"*** Bioanalysis Error: {e} ***")
+                if sys.platform == "win32":
+                    os.startfile(out_dir)
+                elif sys.platform == "darwin":
+                    import subprocess
+                    subprocess.Popen(["open", out_dir])
+                else:
+                    import subprocess
+                    subprocess.Popen(["xdg-open", out_dir])
+            except Exception as open_err:
+                print(f"Note: Could not open output folder automatically: {open_err}")
+
+        def on_error(err):
+            close_loading_modal()
+            messagebox.showerror("Pipeline Error", f"An error occurred during analysis:\n{err}")
+            print(f"*** Bioanalysis Error: {err} ***")
             self.btn_pca_back.config(state=tk.NORMAL)
             self.btn_pca_run.config(state=tk.NORMAL)
+
+        def worker():
+            try:
+                print("-" * 40 + "\n")
+                print("RUNNING BIOANALYSIS PIPELINE...")
+                print("[STEP 1/2] Computing PCA scores and loadings...")
+                pca_df, _, _, loadings_df = compute_spheroid_pca(
+                    cleaned_df_snapshot,
+                    features=features
+                )
+                print("[STEP 2/2] Generating plots and saving analysis report...")
+                final_df = run_full_spheroid_pipeline(
+                    pca_df,
+                    loadings_df=loadings_df,
+                    control_group=ctrl_group,
+                    save_plots=True,
+                    output_dir=out_dir,
+                    exp_name=exp_name,
+                    csv_format=csv_fmt
+                )
+                print("[STEP 2/2] Pipeline finished. Returning to UI...")
+                self.root.after(0, lambda: on_success(final_df, loadings_df))
+            except Exception as e:
+                self.root.after(0, lambda err=e: on_error(err))
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def load_bio_spreadsheets(self):
         file_paths = filedialog.askopenfilenames(
@@ -2783,7 +2942,7 @@ class CarcinoMeterApp:
 
       map_win = tk.Toplevel(self.root)
       map_win.title("Assign Experimental Metadata (Treatment & Time)")
-      map_win.geometry("900x550")
+      map_win.geometry("980x550")
       map_win.transient(self.root)
       map_win.grab_set()
       top_frame = ttk.Frame(map_win, padding=10)
@@ -2793,19 +2952,21 @@ class CarcinoMeterApp:
 
       table_frame = ttk.Frame(map_win)
       table_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
-      tree = ttk.Treeview(table_frame, columns=("Spreadsheet", "Image", "ObjectID", "Treatment", "Time"), show="headings", selectmode="extended")
+      tree = ttk.Treeview(table_frame, columns=("Spreadsheet", "Image", "ObjectID", "Experiment", "Treatment", "Time"), show="headings", selectmode="extended")
       tree.tag_configure("even_block", background="#ffffff")
       tree.tag_configure("odd_block", background="#A1A1A1")
 
       tree.heading("Spreadsheet", text="Spreadsheet File")
       tree.heading("Image", text="Image Name")
       tree.heading("ObjectID", text="Object ID")
+      tree.heading("Experiment", text="Experiment")
       tree.heading("Treatment", text="Treatment")
       tree.heading("Time", text="Time")
 
       tree.column("Spreadsheet", width=220)
       tree.column("Image", width=200)
       tree.column("ObjectID", width=80, anchor="center")
+      tree.column("Experiment", width=120)
       tree.column("Treatment", width=180)
       tree.column("Time", width=120)
 
@@ -2817,6 +2978,7 @@ class CarcinoMeterApp:
       all_records = []
       existing_treatments = set()
       existing_times = set()
+      existing_experiments = set()
       row_counter = 0
     
       for f_path in self.bio_active_files:
@@ -2856,9 +3018,15 @@ class CarcinoMeterApp:
                     existing_treatments.add(trt_val)
                 if time_val and time_val.lower() not in ["none", "nan", "null"]:
                     existing_times.add(time_val)
+                exp_val = (
+                    str(row["Experiment"]).strip()
+                    if "Experiment" in row and pd.notna(row["Experiment"])
+                    else "")
+                if exp_val and exp_val.lower() not in ["none", "nan", "null"]:
+                    existing_experiments.add(exp_val)
                 block_index = row_counter // 5
                 tag_name = "even_block" if block_index % 2 == 0 else "odd_block"
-                tree.insert("", "end", values=(sheet_name, img_name, obj_id, trt_val, time_val), tags=(tag_name,))
+                tree.insert("", "end", values=(sheet_name, img_name, obj_id, exp_val, trt_val, time_val), tags=(tag_name,))
                 row_counter += 1
 
         except Exception as e:
@@ -2866,12 +3034,18 @@ class CarcinoMeterApp:
 
       edit_frame = ttk.LabelFrame(map_win, text="Batch Assign Metadata to Selected Rows", padding=10)
       edit_frame.pack(fill=tk.X, padx=10, pady=10)
-      ttk.Label(edit_frame, text="Treatment:").grid(row=0, column=0, padx=5, sticky="w")
-      combo_treatment = ttk.Combobox(edit_frame, values=sorted(list(existing_treatments)), width=20)
-      combo_treatment.grid(row=0, column=1, padx=5)
-      ttk.Label(edit_frame, text="Time:").grid(row=0, column=2, padx=5, sticky="w")
-      combo_time = ttk.Combobox(edit_frame, values=sorted(list(existing_times)), width=15)
-      combo_time.grid(row=0, column=3, padx=5)
+
+      ttk.Label(edit_frame, text="Experiment:").grid(row=0, column=0, padx=5, sticky="w")
+      combo_experiment = ttk.Combobox(edit_frame, values=sorted(list(existing_experiments)), width=12)
+      combo_experiment.grid(row=0, column=1, padx=5)
+
+      ttk.Label(edit_frame, text="Treatment:").grid(row=0, column=2, padx=5, sticky="w")
+      combo_treatment = ttk.Combobox(edit_frame, values=sorted(list(existing_treatments)), width=14)
+      combo_treatment.grid(row=0, column=3, padx=5)
+
+      ttk.Label(edit_frame, text="Time:").grid(row=0, column=4, padx=5, sticky="w")
+      combo_time = ttk.Combobox(edit_frame, values=sorted(list(existing_times)), width=10)
+      combo_time.grid(row=0, column=5, padx=5)
 
       def apply_to_selected():
         selected_items = tree.selection()
@@ -2881,6 +3055,7 @@ class CarcinoMeterApp:
 
         new_trt = combo_treatment.get().strip()
         new_time = combo_time.get().strip()
+        new_exp = combo_experiment.get().strip()
 
         if new_trt:
             existing_treatments.add(new_trt)
@@ -2890,11 +3065,17 @@ class CarcinoMeterApp:
             existing_times.add(new_time)
             combo_time["values"] = sorted(list(existing_times))
 
+        if new_exp:
+            existing_experiments.add(new_exp)
+            combo_experiment["values"] = sorted(list(existing_experiments))
+
         for item in selected_items:
             vals = list(tree.item(item, "values"))
+            if new_exp:
+                vals[3] = new_exp
             if new_trt:
-                vals[3] = new_trt
-            vals[4] = new_time
+                vals[4] = new_trt
+            vals[5] = new_time
             tree.item(item, values=vals)
 
       def clear_selected():
@@ -2906,10 +3087,11 @@ class CarcinoMeterApp:
             vals = list(tree.item(item, "values"))
             vals[3] = ""
             vals[4] = ""
+            vals[5] = ""
             tree.item(item, values=vals)
 
-      ttk.Button(edit_frame, text="Apply to Selected Rows", style="Accent.TButton", command=apply_to_selected).grid(row=0, column=4, padx=5)
-      ttk.Button(edit_frame, text="Clear Selected", command=clear_selected).grid(row=0, column=5, padx=5)
+      ttk.Button(edit_frame, text="Apply to Selected Rows", style="Accent.TButton", command=apply_to_selected).grid(row=0, column=6, padx=5)
+      ttk.Button(edit_frame, text="Clear Selected", command=clear_selected).grid(row=0, column=7, padx=5)
       bottom_fr = ttk.Frame(map_win, padding=10)
       bottom_fr.pack(fill=tk.X)
 
@@ -2924,23 +3106,40 @@ class CarcinoMeterApp:
 
         for item in all_items:
             try:
-                vals = tree.item(item, "values")
-                sheet_name = str(vals[0])
-                img_name = str(vals[1])
-                obj_id = str(vals[2])
-                trt = str(vals[3]).strip() if len(vals) > 3 else ""
-                time_val = str(vals[4]).strip() if len(vals) > 4 else ""
+              vals = tree.item(item, "values")
+              sheet_name = str(vals[0])
+              img_name = str(vals[1])
+              obj_id = str(vals[2])
+              exp_val = str(vals[3]).strip() if len(vals) > 3 else ""
+              trt = str(vals[4]).strip() if len(vals) > 4 else ""
+              time_val = str(vals[5]).strip() if len(vals) > 5 else ""
 
-                if not trt or trt.lower() in ["none", "nan", "null"]:
-                    unassigned_images.append((img_name, sheet_name, obj_id))
-                    continue
-                key = f"{trt}_{time_val}" if time_val else trt
-                if key not in grouped_data:
-                    grouped_data[key] = {"Treatment": trt,"Time": time_val,"identifiers": [],}
-                grouped_data[key]["identifiers"].append((img_name, sheet_name, obj_id))
+              if not trt or trt.lower() in ["none", "nan", "null"]:
+                unassigned_images.append((img_name, sheet_name, obj_id))
+                continue
+
+              if time_val and exp_val:
+                key = f"{trt}_{time_val}_{exp_val}"
+              elif time_val:
+                key = f"{trt}_{time_val}"
+              elif exp_val:
+                key = f"{trt}_{exp_val}"
+              else:
+                key = trt
+
+              if key not in grouped_data:
+                grouped_data[key] = {
+                    "Treatment": trt,
+                    "Time": time_val,
+                    "Experiment": exp_val,
+                    "identifiers": [],
+                }
+              grouped_data[key]["identifiers"].append(
+                  (img_name, sheet_name, obj_id)
+              )
 
             except Exception as err:
-                print(f"Error reading row {item}: {err}")
+              print(f"Error reading row {item}: {err}")
 
         if unassigned_images:
             print("\n=== UNASSIGNED IMAGES DETECTED ===")
@@ -2959,7 +3158,7 @@ class CarcinoMeterApp:
         master_df = load_and_group_carcinometer_sheets(self.bio_active_files)
         self.bio_cleaned_df = apply_group_mapping(master_df, self.mapping_dict, confirm_discard=False)
        
-        candidate_cols = ["Area", "Perimeter", "Circularity", "Roughness", "Aspect_Ratio"]
+        candidate_cols = ["Area", "Circularity", "Roughness", "Aspect_Ratio"]
         for c in candidate_cols:
             if c in self.bio_cleaned_df.columns:
                 self.bio_cleaned_df[c] = pd.to_numeric(
@@ -2998,23 +3197,36 @@ class CarcinoMeterApp:
         selected_features = []
         win = tk.Toplevel(self.root)
         win.title("Select Features for PCA")
+        win.transient(self.root)
         win.grab_set()
+
+        ttk.Label(
+            win,
+            text="Select morphometric features for PCA:",
+            font=("Arial", 9, "bold")
+        ).pack(anchor="w", padx=25, pady=(12, 6))
 
         vars_dict = {}
         for feat in available_features:
+            is_required = (feat == "Circularity")
             var = tk.BooleanVar(value=True)
             vars_dict[feat] = var
-            ttk.Checkbutton(win, text=feat, variable=var).pack(anchor="w", padx=40, pady=15)
+            ttk.Checkbutton(
+                win,
+                text=f"{feat} (Required)" if is_required else feat,
+                variable=var,
+                state="disabled" if is_required else "normal"
+            ).pack(anchor="w", padx=40, pady=8)
 
         def on_confirm():
-            chosen = [f for f, v in vars_dict.items() if v.get()]
+            chosen = [f for f, v in vars_dict.items() if v.get() or f == "Circularity"]
             if len(chosen) < 2:
-                messagebox.showwarning("Selection Error","Please select at least 2 features for PCA.",parent=win)
+                messagebox.showwarning("Selection Error", "Please select at least 2 features for PCA.", parent=win)
                 return
             selected_features.extend(chosen)
             win.destroy()
 
-        ttk.Button(win, text="Confirm Selection", command=on_confirm).pack(pady=10)
+        ttk.Button(win, text="Confirm Selection", style="Accent.TButton", command=on_confirm).pack(pady=12)
         self.root.wait_window(win)
         return selected_features
 
@@ -3165,6 +3377,66 @@ class CarcinoMeterApp:
                     btn_col = tk.Button(fr_row, bg=cur_col, width=4, relief="ridge", cursor="hand2")
                     btn_col.pack(side=tk.RIGHT)
                     btn_col.config(command=lambda t=trt, b=btn_col: self.pick_bio_trt_color(t, b))
+
+        f_exp = ttk.LabelFrame(ctrl_frame, text="Experiment View", padding=6)
+        f_exp.pack(fill=tk.X, pady=5)
+
+        df_src = (
+            self.bio_pca_df
+            if self.bio_pca_df is not None
+            else self.bio_cleaned_df
+        )
+        exp_options = ["All"]
+        if df_src is not None and "Experiment" in df_src.columns:
+            exp_vals = sorted([
+                str(e)
+                for e in df_src["Experiment"].dropna().unique()
+                if str(e).strip() and str(e).lower() not in ["none", "nan"]
+            ])
+            exp_options.extend(exp_vals)
+
+        if self.bio_exp_filter_var.get() not in exp_options:
+            self.bio_exp_filter_var.set("All")
+
+        ttk.Label(f_exp, text="Filter Experiment:", font=("Arial", 8)).pack(
+            anchor="w"
+        )
+        cb_exp_filter = ttk.Combobox(
+            f_exp,
+            textvariable=self.bio_exp_filter_var,
+            values=exp_options,
+            state="readonly",
+        )
+        cb_exp_filter.pack(fill=tk.X, pady=(0, 4))
+        cb_exp_filter.bind(
+            "<<ComboboxSelected>>", lambda e: self.redraw_editor_plot()
+        )
+
+        if plot_type == "trajectory":
+            ttk.Label(f_exp, text="Trajectory Mode:", font=("Arial", 8)).pack(
+                anchor="w"
+            )
+            cb_exp_mode = ttk.Combobox(
+                f_exp,
+                textvariable=self.bio_exp_view_mode,
+                values=[
+                    "All Experiments (Combined)",
+                    "Separate Trajectories by Experiment",
+                ],
+                state="readonly",
+            )
+            cb_exp_mode.pack(fill=tk.X)
+            cb_exp_mode.bind(
+                "<<ComboboxSelected>>", lambda e: self.redraw_editor_plot()
+            )    
+
+        if plot_type == "loadings":
+            ttk.Checkbutton(
+                ctrl_frame,
+                text="Show PC1 & PC2 Explained Variance",
+                variable=self.editor_show_pc_pct,
+                command=self.redraw_editor_plot
+            ).pack(anchor="w", pady=(6, 2))
 
         if plot_type == "heatmap":
             f_filter = ttk.LabelFrame(ctrl_frame, text="Data Scope / Subset", padding=6)
@@ -3330,34 +3602,153 @@ class CarcinoMeterApp:
             palette_hex = sns.color_palette("deep", n_colors=len(unique_trts)).as_hex()
             self.bio_trt_colors = dict(zip(unique_trts, palette_hex))
         trt_colors = {t: self.bio_trt_colors.get(t, "#1f77b4") for t in unique_trts}
+        df_plot = df.copy()
+        selected_exp = (
+            self.bio_exp_filter_var.get()
+            if hasattr(self, "bio_exp_filter_var")
+            else "All"
+            )
+        if (selected_exp and selected_exp != "All" and "Experiment" in df_plot.columns):
+            df_plot = df_plot[df_plot["Experiment"].astype(str) == selected_exp]
+            if df_plot.empty:
+                return
 
         if pt == "trajectory":
-            sns.scatterplot(data=df, x="PC1", y="PC2", hue="Treatment", hue_order=unique_trts, palette=trt_colors, alpha=0.15, s=30, legend=False, ax=ax)
-            centroids = df.groupby(["Treatment", "Time", "Time_Num"], as_index=False)[["PC1", "PC2"]].mean().sort_values("Time_Num")
+          sns.scatterplot(data=df_plot, x="PC1", y="PC2", hue="Treatment", hue_order=unique_trts, palette=trt_colors, alpha=0.15, s=30, legend=False, ax=ax)
+          exp_mode = (
+              self.bio_exp_view_mode.get()
+              if hasattr(self, "bio_exp_view_mode")
+              else "All Experiments (Combined)"
+          )
+          if (exp_mode == "Separate Trajectories by Experiment" and "Experiment" in df_plot.columns):
+            centroids = (
+                df_plot.groupby(
+                    ["Treatment", "Experiment", "Time", "Time_Num"],
+                    as_index=False,
+                )[["PC1", "PC2"]]
+                .mean()
+                .sort_values("Time_Num")
+            )
             for trt in unique_trts:
-                group = centroids[centroids["Treatment"] == trt]
-                if group.empty: continue
-                c = trt_colors[trt]
+              sub_trt = centroids[centroids["Treatment"] == trt]
+              if sub_trt.empty:
+                continue
+              c = trt_colors[trt]
+              for exp_id, group in sub_trt.groupby("Experiment"):
+                group = group.sort_values("Time_Num")
                 pts = group[["PC1", "PC2", "Time"]].values
                 for i in range(len(pts) - 1):
-                    ax.annotate("", xy=(pts[i+1][0], pts[i+1][1]), xytext=(pts[i][0], pts[i][1]),
-                                arrowprops=dict(arrowstyle="-|>", color=c, lw=2.0, mutation_scale=14, alpha=0.85), zorder=3)
+                  ax.annotate(
+                      "",
+                      xy=(pts[i + 1][0], pts[i + 1][1]),
+                      xytext=(pts[i][0], pts[i][1]),
+                      arrowprops=dict(
+                          arrowstyle="-|>",
+                          color=c,
+                          lw=1.8,
+                          mutation_scale=13,
+                          linestyle="--",
+                          alpha=0.85,
+                      ),
+                      zorder=3,
+                  )
                 for row in pts:
-                    ax.scatter(row[0], row[1], color=c, s=260, edgecolor="black", linewidth=1.2, zorder=4)
-                    time_label = str(row[2]).replace("Day ", "D").replace("day", "D").strip()
-                    ax.text(row[0], row[1], time_label, fontsize=7.5, fontweight="bold", color="white", ha="center", va="center", zorder=5)
+                  ax.scatter(
+                      row[0],
+                      row[1],
+                      color=c,
+                      s=240,
+                      edgecolor="black",
+                      linewidth=1.1,
+                      zorder=4,
+                  )
+                  time_label = (
+                      f"{str(row[2]).replace('Day ', 'D').replace('day', 'D').strip()}:{exp_id}"
+                  )
+                  ax.text(
+                      row[0],
+                      row[1],
+                      time_label,
+                      fontsize=6.5,
+                      fontweight="bold",
+                      color="white",
+                      ha="center",
+                      va="center",
+                      zorder=5,
+                  )
+          else:
+            centroids = (
+                df_plot.groupby(
+                    ["Treatment", "Time", "Time_Num"], as_index=False
+                )[["PC1", "PC2"]]
+                .mean()
+                .sort_values("Time_Num")
+            )
             for trt in unique_trts:
-                ax.scatter([], [], color=trt_colors[trt], s=60, edgecolor="black", linewidth=0.8, label=trt)
+              group = centroids[centroids["Treatment"] == trt]
+              if group.empty:
+                continue
+              c = trt_colors[trt]
+              pts = group[["PC1", "PC2", "Time"]].values
+              for i in range(len(pts) - 1):
+                ax.annotate(
+                    "",
+                    xy=(pts[i + 1][0], pts[i + 1][1]),
+                    xytext=(pts[i][0], pts[i][1]),
+                    arrowprops=dict(
+                        arrowstyle="-|>",
+                        color=c,
+                        lw=2.0,
+                        mutation_scale=14,
+                        alpha=0.85,
+                    ),
+                    zorder=3,
+                )
+              for row in pts:
+                ax.scatter(
+                    row[0],
+                    row[1],
+                    color=c,
+                    s=260,
+                    edgecolor="black",
+                    linewidth=1.2,
+                    zorder=4,
+                )
+                time_label = (str(row[2]).replace("Day ", "D").replace("day", "D").strip())
+                ax.text(
+                    row[0],
+                    row[1],
+                    time_label,
+                    fontsize=7.5,
+                    fontweight="bold",
+                    color="white",
+                    ha="center",
+                    va="center",
+                    zorder=5,
+                )
 
-            ax.axvline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
-            ax.axhline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
-            if x_lims: ax.set_xlim(x_lims)
-            if y_lims: ax.set_ylim(y_lims)
-            ax.legend(bbox_to_anchor=(1.02, 1), loc='upper left', fontsize=f_size-2, title="Treatments")
+          for trt in unique_trts:
+            ax.scatter(
+                [],
+                [],
+                color=trt_colors[trt],
+                s=60,
+                edgecolor="black",
+                linewidth=0.8,
+                label=trt,
+            )
+
+          ax.axvline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
+          ax.axhline(0, color="gray", linestyle="--", linewidth=0.8, alpha=0.7)
+          if x_lims:
+            ax.set_xlim(x_lims)
+          if y_lims:
+            ax.set_ylim(y_lims)
+          ax.legend(bbox_to_anchor=(1.02, 1), loc="upper left", fontsize=f_size - 2, title="Treatments")
 
         elif pt == "ellipses":
             sns.scatterplot(
-                data=df, 
+                data=df_plot, 
                 x="PC1", 
                 y="PC2", 
                 hue="Treatment", 
@@ -3371,14 +3762,14 @@ class CarcinoMeterApp:
             )
 
             for trt in unique_trts:
-                sub = df[df["Treatment"] == trt]
+                sub = df_plot[df_plot["Treatment"] == trt]
                 c = trt_colors[trt]
                 draw_confidence_ellipse(sub["PC1"], sub["PC2"], ax, edgecolor=c, linewidth=2.0, alpha=0.9)
 
             loadings_df = getattr(self, "bio_loadings_df", None)
             if loadings_df is not None:
-                scale_pc1 = max(abs(df["PC1"].min()), abs(df["PC1"].max())) * 0.75
-                scale_pc2 = max(abs(df["PC2"].min()), abs(df["PC2"].max())) * 0.75
+                scale_pc1 = max(abs(df_plot["PC1"].min()), abs(df_plot["PC1"].max())) * 0.75
+                scale_pc2 = max(abs(df_plot["PC2"].min()), abs(df_plot["PC2"].max())) * 0.75
                 
                 for feat, row in loadings_df.iterrows():
                     col_pc1 = "PC1_Loading" if "PC1_Loading" in row else "PC1"
@@ -3411,6 +3802,43 @@ class CarcinoMeterApp:
             if x_lims: ax.set_xlim(x_lims)
             if y_lims: ax.set_ylim(y_lims)
             ax.legend(bbox_to_anchor=(1.02, 1), loc='upper left', fontsize=f_size-2, title="Treatments")
+            ax.set_title(self.editor_title_var.get(), fontsize=f_size, fontweight="bold")
+            ax.set_xlabel(self.editor_xlabel_var.get(), fontsize=f_size - 1)
+            ax.set_ylabel(self.editor_ylabel_var.get(), fontsize=f_size - 1)
+            sns.despine()
+            plt.tight_layout()
+            self._last_ellipses_df = df_plot.copy().reset_index(drop=True)
+            self.editor_fig = fig
+            self.editor_canvas = FigureCanvasTkAgg(
+                fig, master=self.editor_plot_container
+            )
+            self.editor_canvas.draw()
+            self.editor_canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+            def on_canvas_click(event):
+                if not event.dblclick or self.editor_target_type != "ellipses":
+                    return
+                if event.inaxes is None or not hasattr(self, "_last_ellipses_df"):
+                    return
+                df_pts = self._last_ellipses_df
+                if df_pts is None or df_pts.empty:
+                    return
+                xlim = event.inaxes.get_xlim()
+                ylim = event.inaxes.get_ylim()
+                dx_scale = max(abs(xlim[1] - xlim[0]), 1e-9)
+                dy_scale = max(abs(ylim[1] - ylim[0]), 1e-9)
+                px = pd.to_numeric(df_pts["PC1"], errors="coerce")
+                py = pd.to_numeric(df_pts["PC2"], errors="coerce")
+                dist = np.hypot(
+                    (px - event.xdata) / dx_scale, (py - event.ydata) / dy_scale
+                )
+                idx_min = dist.idxmin()
+                if pd.isna(dist.loc[idx_min]) or dist.loc[idx_min] > 0.05:
+                    return
+                self.show_point_details_popup(df_pts.loc[idx_min])
+
+            self.editor_canvas.mpl_connect("button_press_event", on_canvas_click)
+            return
 
         elif pt == "heatmap":
             plt.close(fig)
@@ -3422,6 +3850,9 @@ class CarcinoMeterApp:
             df_plot = df.copy()
             ftype = self.heatmap_filter_type.get() if hasattr(self, 'heatmap_filter_type') else "All Data"
             fval = self.heatmap_filter_val.get() if hasattr(self, 'heatmap_filter_val') else "All"
+            df_plot = df.copy()
+            for col in feat_cols:
+                df_plot[col] = pd.to_numeric(df_plot[col].astype(str).str.replace(",", ".", regex=False),errors="coerce")
 
             if ftype == "By Specific Treatment" and fval != "All":
                 df_plot = df_plot[df_plot["Treatment"].astype(str) == fval]
@@ -3485,14 +3916,22 @@ class CarcinoMeterApp:
 
         elif pt == "loadings" and self.bio_loadings_df is not None:
             plt.close(fig)
+            exp_var = df.attrs.get("explained_variance_ratio", None)
+            if self.editor_show_pc_pct.get() and exp_var is not None and len(exp_var) >= 2:
+                pc1_title = f"PC1 ({float(exp_var[0]) * 100:.2f}%)"
+                pc2_title = f"PC2 ({float(exp_var[1]) * 100:.2f}%)"
+            else:
+                pc1_title = "PC1 Loadings"
+                pc2_title = "PC2 Loadings"
+
             fig, axes = plt.subplots(1, 2, figsize=(8.0, 5.5), dpi=100, sharey=True)
             self.bio_loadings_df["PC1_Loading"].plot(kind="barh", ax=axes[0], color="#2b5c8f")
-            axes[0].set_title("PC1 Loadings", fontweight="bold", fontsize=f_size)
+            axes[0].set_title(pc1_title, fontweight="bold", fontsize=f_size)
             axes[0].axvline(0, color="gray", linestyle="--", linewidth=0.8)
             axes[0].set_xlabel(self.editor_xlabel_var.get(), fontsize=f_size-1)
             
             self.bio_loadings_df["PC2_Loading"].plot(kind="barh", ax=axes[1], color="#e07a5f")
-            axes[1].set_title("PC2 Loadings", fontweight="bold", fontsize=f_size)
+            axes[1].set_title(pc2_title, fontweight="bold", fontsize=f_size)
             axes[1].axvline(0, color="gray", linestyle="--", linewidth=0.8)
             axes[1].set_xlabel(self.editor_xlabel_var.get(), fontsize=f_size-1)
             if x_lims:
@@ -3515,6 +3954,36 @@ class CarcinoMeterApp:
         self.editor_canvas = FigureCanvasTkAgg(fig, master=self.editor_plot_container)
         self.editor_canvas.draw()
         self.editor_canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+    def show_point_details_popup(self, row):
+      pop = tk.Toplevel(self.root)
+      img_label = row.get("Image", "Instance")
+      pop.title(f"Instance Details — {img_label}")
+      pop.geometry("420x420")
+      pop.transient(self.root)
+
+      frame = ttk.Frame(pop, padding=10)
+      frame.pack(fill=tk.BOTH, expand=True)
+
+      pc1_val = row.get("PC1", None)
+      pc2_val = row.get("PC2", None)
+      coords_txt = (
+          f"Cartesian Coordinates:  PC1 = {float(pc1_val):.5f}  |  PC2 ="
+          f" {float(pc2_val):.5f}"
+          if pd.notna(pc1_val) and pd.notna(pc2_val)
+          else "Cartesian Coordinates: N/A"
+      )
+      ttk.Label(
+          frame, text=coords_txt, font=("Arial", 9, "bold"), foreground="#005580"
+      ).pack(anchor="w", pady=(0, 8))
+
+      txt = tk.Text(frame, wrap=tk.WORD, font=("Consolas", 9))
+      txt.pack(fill=tk.BOTH, expand=True)
+      for col_name, val in row.items():
+        txt.insert(tk.END, f"{col_name}: {val}\n")
+      txt.config(state=tk.DISABLED)
+
+      ttk.Button(pop, text="Close", command=pop.destroy).pack(pady=(8, 0))
 
     def save_editor_plot_overwrite(self):
         out_dir = Path(self.var_bio_out_dir.get())
@@ -3922,7 +4391,7 @@ class CarcinoMeterApp:
             draw_scale_bar=self.var_scale_active.get(), scale_bar_mm=s_bar,
             save_clean_image=self.var_clean_img.get(),
             processing_mode="Manual", analysis_mode=self.var_mode.get().lower(),
-            ui_mode=self.analysis_mode.get()
+            ui_mode=self.analysis_mode.get(), denoise_filter=self.var_filter.get(),
         )
         self.display_img(v_img)
         
@@ -3949,7 +4418,8 @@ class CarcinoMeterApp:
             'scale_active': self.var_scale_active.get(),
             'clean_img': self.var_clean_img.get(),
             'csv_format': self.var_csv.get(),
-            'ui_mode': self.analysis_mode.get()
+            'ui_mode': self.analysis_mode.get(),
+            'denoise_filter': self.var_filter.get()
         }
         
         self.prog['maximum'] = len(self.img_list)
@@ -3991,7 +4461,8 @@ class CarcinoMeterApp:
                     scale_bar_mm=s_bar,
                     save_clean_image=settings['clean_img'],
                     analysis_mode=settings['mode'].lower(),
-                    ui_mode=settings['ui_mode']
+                    ui_mode=settings['ui_mode'],
+                    denoise_filter=settings.get("denoise_filter", "Bilateral")
                 )
                 return rows_list
             except Exception as e:
@@ -4118,7 +4589,7 @@ class CarcinoMeterApp:
             final.reset_index(drop=True, inplace=True)
 
         cols = [
-            "Image", "Analysis_Mode", "Processing_Type", "Object_ID",
+            "Image", "Analysis_Mode", "Processing_Type", "Filter", "Object_ID",
             "Area_px", "Area_mm2", "Diameter_px", "Diameter_mm", "Perimeter_px", "Perimeter_mm", 
             "Sm_Perimeter_px", "Sm_Perimeter_mm", "Height_px", "Height_mm", "Width_px", "Width_mm", 
             "Circularity", "Roughness", "Aspect_Ratio",

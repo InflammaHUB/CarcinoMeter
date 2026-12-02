@@ -357,6 +357,13 @@
                                     </ul>
                                 </li>
                                 <li>
+                                    <strong class="font-semibold text-slate-900">Denoise Filter:</strong> Choose the smoothing filter applied before Otsu thresholding:
+                                    <ul class="list-square list-outside pl-6 mt-2 space-y-2 text-base">
+                                        <li><strong>Bilateral</strong> (Default)<strong>:</strong> Smooths noise while preserving sharp spheroid edges.</li>
+                                        <li><strong>Gaussian:</strong> Useful when analyzing irregular boundaries and cellular projections/protrusions.</li>
+                                    </ul>
+                                </li>
+                                <li>
                                     <strong class="font-semibold text-slate-900">Calibration Photo (Essential):</strong> To get measurements in millimeters (mm), you <em>must</em> have a calibration photo.
                                     <ul class="list-square list-outside pl-6 mt-2 space-y-2 text-base">
                                         <li>Take a picture of a <strong class="font-semibold">stage</strong> (a microscope ruler).</li>
@@ -459,6 +466,9 @@
                                         <strong class="font-semibold text-slate-900">Processing_Type:</strong> <code>Automatic</code> or <code>Manual</code> (how the data was generated).
                                     </div>
                                     <div>
+                                        <strong class="font-semibold text-slate-900">Filter:</strong> Records the denoise filter used during segmentation (e.g., <code>Bilateral</code> or <code>Gaussian</code>) for traceability.
+                                    </div>
+                                    <div>
                                         <strong class="font-semibold text-slate-900">Object_ID:</strong> The unique numerical ID assigned to the specific organoid (e.g., <code>01</code>, <code>02</code>).
                                     </div>
                                     <div>
@@ -552,10 +562,10 @@
                                         <strong>Load & Audit Spreadsheets:</strong> Click <strong>Load Spreadsheets...</strong> and select one or more CarcinoMeter CSV output files. The program audits each file cryptographically via SHA-256 before loading, ensuring no values were modified post-quantification.
                                     </li>
                                     <li>
-                                        <strong>Assign Metadata (Treatment & Time):</strong> In the metadata mapping table:
+                                        <strong>Assign Metadata (Experiment, Treatment & Time):</strong> In the metadata mapping table:
                                         <ul class="list-square list-outside pl-6 mt-2 space-y-1 text-base">
                                             <li>Select one or multiple rows (use Click, Shift+Click, or Ctrl+Click).</li>
-                                            <li>Enter or select the <strong>Treatment</strong> name and <strong>Time</strong> point (e.g., <code>Control</code>, <code>Drug_A</code> and <code>D3</code>, <code>D5</code>).</li>
+                                            <li>Enter or select the <strong>Experiment</strong>, <strong>Treatment</strong> name and <strong>Time</strong> point (e.g., <code>Control</code>, <code>Drug_A</code> and <code>D3</code>, <code>D5</code>).</li>
                                             <li>Click <strong>Apply to Selected Rows</strong>, then click <strong>Save Metadata & Ready</strong>.</li>
                                         </ul>
                                     </li>
@@ -669,6 +679,33 @@
                     <section class="mb-8">
                         <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">Program Changelog</h2>
                         <div class="space-y-8">
+                            <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm mb-6">
+                                <h3 class="text-xl font-bold text-slate-900">Version: 1.1.0</h3>
+                                <ul class="list-disc list-outside pl-6 mt-4 space-y-3">
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Configurable Denoise Filter &amp; Traceability</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Added a <strong>Denoise Filter</strong> selector in Settings supporting <code>Bilateral</code> (default) and <code>Gaussian</code> filtering for irregular boundaries and projections.</li>
+                                            <li>Added a <code>Placeholder</code> filter option for future machine learning models.</li>
+                                            <li>Recorded the selected filter in exported CSV outputs via the <code>Filter</code> column and preserved it across bioanalysis sheet loading and metadata mapping.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Metadata Mapping &amp; Bioanalysis Plot Enhancements</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Added <code>Experiment</code> assignment in the metadata mapping window, fixed batch-assignment grid layout overlaps, and included experiment values in grouping keys to prevent collisions across experiments.</li>
+                                            <li>Added experiment filtering and trajectory display options (combined vs. separate trajectories per experiment) in the plot editor.</li>
+                                            <li>Added double-click point inspection in the PCA Confidence Ellipses plot to display sample details and PC1/PC2 coordinates.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Kinetics Matrix Aspect-Ratio Preservation</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Updated matrix preview and high-resolution PNG export to use square cropping and proportional X/Y zoom to ensure no stretching or deforming spheroids.</li>
+                                        </ul>
+                                    </li>
+                                </ul>
+                            </div>
 
                             <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm mb-6">
                                 <h3 class="text-xl font-bold text-slate-900">Version: 1.0.1 <span class="text-base font-normal text-slate-600 ml-2">(Public Release)</span></h3>
@@ -794,7 +831,25 @@
                 </div>
 
                 <footer class="mt-12 pt-6 border-t border-gray-300 text-center">
-                    <p class="text-sm text-slate-600">InflammaHUB: CarcinoMeter | Laboratório de Inflamação (IBCCF/UFRJ)</p>
+                <details class="inline-block text-left max-w-2xl mx-auto">
+                        <summary class="text-sm text-slate-600 hover:text-slate-900 cursor-pointer select-none text-center font-semibold">
+                            InflammaHUB: CarcinoMeter | Laboratório de Inflamação (IBCCF/UFRJ)
+                        </summary>
+                        <div class="mt-4 p-4 bg-white border border-gray-200 rounded-lg shadow-sm text-xs text-slate-600 space-y-3 leading-relaxed">
+                            <p>
+                                <strong>Program:</strong> CarcinoMeter<br>
+                                <strong>Copyright (C) 2026 Universidade Federal do Rio de Janeiro (UFRJ)</strong><br>
+                                <strong>Authors:</strong> Beatriz Carvalho de Lima; Bruno Lourenço Diaz; Miriam Bianchi de Frontin Werneck; Fernanda Neves da Cunha; Glenda Domingos Mascarenhas; Leonardo Senna Muniz; Maria Eduarda Fernandes Galdino<br>
+                                <strong>INPI Computer Program Registration No.:</strong> BR512026010380-0<br>
+                                <strong>Date of Creation:</strong> 06/07/2026
+                            </p>
+                            <p>
+                                This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or any later version.
+                                This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+                                <a href="https://www.gnu.org/licenses/" target="_blank" class="text-red-600 hover:underline">https://www.gnu.org/licenses/</a>.
+                            </p>
+                        </div>
+                    </details>
                 </footer>
 
             </div>
