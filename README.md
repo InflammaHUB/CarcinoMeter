@@ -255,6 +255,14 @@ If you use CarcinoMeter in your research, please cite our paper:
 ## **⚖️ License & Contact**
 
 This project is licensed under the **GNU General Public License v3.0 (GPL-3.0)** \- see the LICENSE file for details. It ensures that the software remains free and open-source for the scientific community.
+<br>
+<br>
+**Copyright (C) 2026 Universidade Federal do Rio de Janeiro (UFRJ)**<br>
+**Authors:** Beatriz Carvalho de Lima; Bruno Lourenço Diaz; Miriam Bianchi de
+Frontin Werneck; Fernanda Neves da Cunha; Glenda Domingos Mascarenhas;
+Leonardo Senna Muniz; Maria Eduarda Fernandes Galdino.<br>
+INPI Computer Program Registration No.: BR512026010380-0<br>
+Date of Creation: 06/07/2026<br>
 
 * **Developed by:** [Beatriz Carvalho](mailto:beacarvalho@biof.ufrj.br)
 * **Institution:** [Laboratório de Inflamação, IBCCF \- Universidade Federal do Rio de Janeiro (UFRJ)](https://github.com/inflammalab)  
