@@ -27,6 +27,13 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-22.04, macos-latest]
+        include:
+          - os: windows-latest
+            artifact: CarcinoMeter_Windows.exe
+          - os: ubuntu-22.04
+            artifact: CarcinoMeter_Linux.bin
+          - os: macos-latest
+            artifact: CarcinoMeter_MacOS.zip
     runs-on: ${{ matrix.os }}
     steps:
     - name: Checkout repository
@@ -78,15 +85,15 @@ jobs:
           --include-data-files=icon.ico=icon.ico `
           --windows-company-name="InflammaHUB (IBCCF/UFRJ)" `
           --windows-product-name="CarcinoMeter" `
-          --windows-file-version=1.5.0 `
-          --windows-product-version=1.5.0.0 `
+          --windows-file-version=1.5 `
+          --windows-product-version=1.5 `
           --output-filename=CarcinoMeter_Windows.exe `
           --assume-yes-for-downloads `
           CarcinoMeter_launcher.py
 
     # LINUX BUILD
     - name: Compile Linux
-      if: matrix.os == 'ubuntu-latest'
+      if: matrix.os == 'ubuntu-22.04'
       run: |
         python -m nuitka \
           --standalone \
@@ -103,7 +110,6 @@ jobs:
           --noinclude-unittest-mode=nofollow \
           --include-data-files=CarcinoHelp.html=CarcinoHelp.html \
           --include-data-files=CarcinoArt.png=CarcinoArt.png \
-          --include-data-files=icon.png=icon.png \
           --output-filename=CarcinoMeter_Linux.bin \
           --assume-yes-for-downloads \
           CarcinoMeter_launcher.py
@@ -130,7 +136,6 @@ jobs:
           --output-dir=output_bundle \
           --include-data-files=CarcinoHelp.html=CarcinoHelp.html \
           --include-data-files=CarcinoArt.png=CarcinoArt.png \
-          --include-data-files=icon.png=icon.png \
           --assume-yes-for-downloads \
           CarcinoMeter_launcher.py
         cd output_bundle
@@ -144,10 +149,7 @@ jobs:
       with:
         name: CarcinoMeter-${{ matrix.os }}
         retention-days: 2
-        path: |
-          CarcinoMeter_Windows.exe
-          CarcinoMeter_Linux.bin
-          CarcinoMeter_MacOS.zip
+        path: ${{ matrix.artifact }}
 
   publish_release:
     needs: build
