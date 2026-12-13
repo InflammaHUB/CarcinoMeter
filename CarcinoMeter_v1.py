@@ -38,7 +38,7 @@ import CarcinoMeter_ai as ai
 # =============================================================================
 # 2. GLOBAL VARIABLES
 # =============================================================================
-version = '1.5.1'
+version = '1.5.2'
 
 # =============================================================================
 # 3. UTILITY FUNCTIONS
@@ -2278,9 +2278,32 @@ class CarcinoMeterApp:
             print(f"Error creating log: {e}"); self.log_handle = None
 
     def setup_ui(self):
-        left = ttk.Frame(self.root, width=380, padding=10)
-        left.pack(side=tk.LEFT, fill=tk.Y)
-        left.pack_propagate(False) 
+        left_panel = ttk.Frame(self.root, width=380)
+        left_panel.pack(side=tk.LEFT, fill=tk.Y)
+        left_panel.pack_propagate(False)
+
+        menu_canvas = tk.Canvas(left_panel, highlightthickness=0)
+        menu_scrollbar = ttk.Scrollbar(
+            left_panel,
+            orient=tk.VERTICAL,
+            command=menu_canvas.yview,
+        )
+        menu_canvas.configure(yscrollcommand=menu_scrollbar.set)
+        menu_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        menu_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+
+        left = ttk.Frame(menu_canvas, padding=10)
+        left_window = menu_canvas.create_window((0, 0), window=left, anchor="nw")
+        left.bind(
+            "<Configure>",
+            lambda event: menu_canvas.configure(
+                scrollregion=menu_canvas.bbox("all")
+            ),
+        )
+        menu_canvas.bind(
+            "<Configure>",
+            lambda event: menu_canvas.itemconfigure(left_window, width=event.width),
+        )
 
         h_frame = ttk.Frame(left); h_frame.pack(fill=tk.X, pady=(0, 10))
         ttk.Label(h_frame, text="I N F L A M M A H U B", font=("Arial", 16, "bold"), foreground="#CC0000").pack(anchor=tk.CENTER)
@@ -3314,8 +3337,8 @@ class CarcinoMeterApp:
         self.mapping_dict = grouped_data
         map_win.destroy()
         master_df = load_and_group_carcinometer_sheets(self.bio_active_files)
-        self.bio_cleaned_df = apply_group_mapping(master_df, self.mapping_dict, confirm_discard=False)
-       
+        self.bio_cleaned_df = apply_group_mapping(master_df, self.mapping_dict)
+
         candidate_cols = ["Area", "Circularity", "Roughness", "Aspect_Ratio"]
         for c in candidate_cols:
             if c in self.bio_cleaned_df.columns:
