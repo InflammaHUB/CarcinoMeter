@@ -172,6 +172,7 @@ jobs:
             ${{ github.event.inputs.release_description }}
 
             Release type: ${{ github.event.inputs.release_type }}.
+          draft: true
           prerelease: ${{ github.event.inputs.release_type == 'prerelease' }}
           files: |
             ./artifacts/CarcinoMeter_Windows.exe
@@ -179,3 +180,9 @@ jobs:
             ./artifacts/CarcinoMeter_MacOS.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish GitHub Release
+        run: gh release edit "$RELEASE_TAG" --draft=false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.inputs.version_tag }}
