@@ -20,8 +20,9 @@ By eliminating inter-observer bias and reducing manual labor, CarcinoMeter provi
 * **🖥️ User-Friendly GUI:** No coding experience required. Operates through an intuitive Graphical User Interface.  
 * **⏱️ Automated Batch Processing:** Process entire folders of images in seconds with multithreaded execution.  
 * **🧫 Multi-Mode Analysis:** Supports **Isolated Spheroids** (one per image), **Spheroid Scanning** (multiple per image), and **Statistical Bioanalysis** (PCA & Kinetics).  
+* **🧠 AI Segmentation:** Supports compatible ONNX segmentation models with a companion JSON configuration, including the reference **InflammaU-Net** model.
 * **📏 Automated & Interactive Calibration:** Calculate the mm/pixel conversion factor using stage micrometers with automated line detection and zoom-in manual correction.  
-* **📊 Multivariate Statistical Bioanalysis:** Automated dataset consolidation, metadata mapping (Treatment & Time), dimensionality reduction (PCA), trajectory kinetics, confidence ellipses, and hierarchical clustermaps (Heatmaps).  
+* **📊 Multivariate Statistical Bioanalysis:** Automated dataset consolidation, metadata mapping (Experiment, Treatment & Time), dimensionality reduction (PCA), trajectory kinetics, confidence ellipses, and hierarchical clustermaps (Heatmaps).  
 * **🖼️ Interactive Kinetics Image Matrix:** Build temporal grid figures with real-time magnification adjustments, treatment reordering, custom color-coded indicators, and dynamic zoom-compensated scale bars.  
 * **🔒 Cryptographic Data Integrity:** Built-in SHA-256 digital seals embedded across all generated CSVs, plots, and image metadata to prevent scientific data tampering.
 <br>
@@ -70,6 +71,179 @@ For challenging images with low optical contrast, debris, or illumination artifa
 <div align="center">
 <img src="assets/carcinometer_manual_screenshot.png" alt="Manual Processing Mode" width="700">
 </div>
+
+<br>
+
+## **🧠 AI Segmentation with ONNX Models**
+
+CarcinoMeter can replace its traditional **Bilateral** or **Gaussian** Otsu segmentation with a deep-learning model. The AI method uses **ONNX Runtime** to generate a probability map and converts it into a binary mask using the threshold defined in a companion JSON configuration.
+
+The selected segmentation method is recorded in the exported CSV `Filter` column, allowing analyses performed with traditional filters or AI models to remain traceable.
+
+### **InflammaU-Net**
+
+[**InflammaU-Net**](https://github.com/carvalho-bea/InflammaU-Net) is a U-Net neural network designed for automated segmentation of 3D spheroids and organoids in microscopy images. Its project page contains the model documentation and the downloadable model files:
+
+* [InflammaU-Net project page](https://github.com/carvalho-bea/InflammaU-Net)
+* [InflammaU-Net releases/downloads](https://github.com/carvalho-bea/InflammaU-Net/releases)
+
+Download the `.onnx` model and its corresponding `.json` configuration, keep them in the same folder, and use the same pair in every analysis.
+
+### **Using a Model in CarcinoMeter**
+
+1. In the left panel, open **Segmentation / Filter** and select **AI Model**.
+2. If no model is loaded, the **Load Segmentation Model** window opens automatically.
+3. Select the `.onnx` file and its matching `.json` file.
+   * If both files share the same base name and are in the same folder, selecting either file automatically locates the companion file.
+   * The JSON may also specify the ONNX filename with the `onnx_file` field.
+4. Click **Load Model**. CarcinoMeter validates the tensor names, dimensions, channels, and configuration.
+5. Run **Automatic Batch Analysis** or **Manual Processing** normally.
+6. Enable **Generate Mask Images** to save the exact binary mask used for measurements in the `Mask` subfolder.
+
+<details>
+<summary><strong>Advanced: Export and configure your own ONNX model</strong></summary>
+
+### **Preparing Your Own ONNX Model**
+
+The model should be a **semantic segmentation network** that accepts microscopy images and outputs a foreground probability map. The recommended export requirements are:
+
+* Export a model in the ONNX format with a fixed 4D input tensor.
+* Use a single input image per inference:
+  * `NCHW`: `[1, channels, height, width]`, or
+  * `NHWC`: `[1, height, width, channels]`.
+* Support either:
+  * 1-channel grayscale input, ors
+  * 3-channel RGB/BGR input.
+* Produce a 4D output tensor:
+  * Binary segmentation: `[1, 1, height, width]` in `NCHW`, or `[1, height, width, 1]` in `NHWC`.
+  * Multiclass segmentation: `[1, classes, height, width]` or `[1, height, width, classes]`.
+* The output must represent probabilities in `[0, 1]`, or logits that can be converted with sigmoid/softmax.
+* Use a CPU-compatible ONNX graph. The current integration uses `CPUExecutionProvider`.
+* Keep the model self-contained. If external ONNX data files are required, distribute and keep them with the `.onnx` file.
+
+For a PyTorch model, export it with the input shape used during training:
+
+```python
+import torch
+
+model.eval()
+example = torch.zeros(1, 3, 512, 512, dtype=torch.float32)
+
+torch.onnx.export(
+    model,
+    example,
+    "my_spheroid_model.onnx",
+    input_names=["input"],
+    output_names=["output"],
+    opset_version=17,
+    dynamic_axes={
+        "input": {0: "batch"},
+        "output": {0: "batch"},
+    },
+)
+```
+
+Use a fixed spatial size in the exported graph. Although the batch dimension may be dynamic, the configured height and width must match the ONNX input metadata and the JSON configuration.
+
+### **Creating the JSON Configuration**
+
+The JSON file describes how CarcinoMeter prepares images and interprets the ONNX output. A complete binary-segmentation example is shown below:
+
+```json
+{
+  "format": "onnx",
+  "model_name": "My Spheroid U-Net",
+  "onnx_file": "my_spheroid_model.onnx",
+  "input": {
+    "tensor_name": "input",
+    "shape": [1, 3, 512, 512],
+    "layout": "NCHW",
+    "channels": 3,
+    "dtype": "float32",
+    "color_order": "RGB",
+    "normalization": {
+      "type": "scale_0_1"
+    }
+  },
+  "preprocessing": {
+    "resize_to": [512, 512],
+    "resize_interpolation": "INTER_AREA",
+    "letterbox": false,
+    "square_center_crop": false,
+    "strict_center_crop": false,
+    "overlap_tiles": false,
+    "tile_min_overlap": 0.15
+  },
+  "output": {
+    "tensor_name": "output",
+    "layout": "NCHW",
+    "activation": "sigmoid",
+    "target_class_index": 1,
+    "threshold": 0.50,
+    "restore_to_original_size": true,
+    "restore_interpolation": "INTER_NEAREST"
+  }
+}
+```
+
+The supported JSON fields are:
+
+| Section | Field | Description |
+| :--- | :--- | :--- |
+| Root | `format` | Must be `onnx`. |
+| Root | `model_name` | Name recorded in the CSV `Filter` column. |
+| Root | `onnx_file` | Optional ONNX filename used to resolve the companion file. |
+| `input` | `tensor_name` | Exact ONNX input tensor name. |
+| `input` | `shape` | Four-dimensional input shape. For `NCHW`, use `[N, C, H, W]`; for `NHWC`, use `[N, H, W, C]`. |
+| `input` | `layout` | `NCHW` or `NHWC`. |
+| `input` | `channels` | `1` for grayscale or `3` for RGB/BGR. |
+| `input` | `dtype` | `float32` or `float16`. |
+| `input` | `color_order` | `RGB` or `BGR`. |
+| `input.normalization` | `type` | `scale_0_1`, `scale_minus1_1`, `zscore`, `zscore_per_image`, `zscore_clip`, `zscore_clip_scale`, `mean_std`, `imagenet`, or `none`. |
+| `input.normalization` | `mean`, `std` | Optional channel-wise values for `mean_std`/`imagenet`. |
+| `preprocessing` | `resize_to` | `[height, width]` used for model input. |
+| `preprocessing` | `letterbox` | Preserves aspect ratio and pads the resized image. |
+| `preprocessing` | `letterbox_pad_mode` | `border_median`, `zero`/`black`, or `constant`. |
+| `preprocessing` | `square_center_crop` | Crops a square around the image center before resizing. |
+| `preprocessing` | `strict_center_crop` | Disables automatic overlapping tiles for square crops. |
+| `preprocessing` | `overlap_tiles` | Enables overlapping square tiling for full-image coverage. |
+| `preprocessing` | `tile_min_overlap` | Minimum overlap fraction between adjacent tiles, from `0` to less than `1`. |
+| `preprocessing` | `crop_height_limit_px` | Optional maximum crop side used by tiled or square-crop inference. |
+| `output` | `tensor_name` | Exact ONNX output tensor name. |
+| `output` | `layout` | `NCHW` or `NHWC`. |
+| `output` | `activation` | `sigmoid`, `softmax`, `none`, `auto`, or `auto_logits`. |
+| `output` | `target_class_index` | Foreground channel for multiclass output. |
+| `output` | `threshold` | Probability threshold used to create the binary mask. |
+| `output` | `restore_to_original_size` | Restores the mask to the original image dimensions. |
+| `output` | `restore_interpolation` | Usually `INTER_NEAREST` for masks. |
+
+For a model that already returns probabilities and uses a one-channel output, use `"activation": "none"` and `"target_class_index": 0`. For logits, use `"activation": "sigmoid"` for binary output or `"softmax"` for multiclass output. If the model's output values are outside `[0, 1]`, do not use `none`.
+
+### **Inspecting and Validating the Model**
+
+Before loading the model in the GUI, inspect its tensor names and shapes:
+
+```python
+import onnxruntime as ort
+
+session = ort.InferenceSession("my_spheroid_model.onnx")
+
+for item in session.get_inputs():
+    print("input:", item.name, item.shape, item.type)
+
+for item in session.get_outputs():
+    print("output:", item.name, item.shape, item.type)
+```
+
+Then test the model and JSON from the command line:
+
+```bash
+python CarcinoMeter_ai.py my_spheroid_model.json sample_image.png
+```
+
+This creates `sample_image_ai_mask.png` by default. Check that the mask contains the complete object, excludes the background, and remains stable when the threshold is slightly adjusted. Keep the tested `.onnx`, `.json`, and test images together with the experiment records.
+
+</details>
 
 <br>
 

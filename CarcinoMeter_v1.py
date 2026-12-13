@@ -1,5 +1,5 @@
 # =============================================================================
-# INFLAMMAHUB: CarcinoMeter (v1.1)
+# INFLAMMAHUB: CarcinoMeter
 # Author: Beatriz Carvalho <beacarvalho@biof.ufrj.br>
 # Description: Advanced image analysis tool for organoids and spheroids quantification.
 # =============================================================================
@@ -33,26 +33,17 @@ import seaborn as sns
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import matplotlib.patches as patches
 from tkinter import colorchooser
+import CarcinoMeter_ai as ai
 
 # =============================================================================
 # 2. GLOBAL VARIABLES
 # =============================================================================
-version = '1.1.0'
+version = '1.5.0'
 
 # =============================================================================
 # 3. UTILITY FUNCTIONS
 # Helper functions for file I/O and system paths
 # =============================================================================
-def generate_sha256_hash(data_string):
-    """
-    Generates a SHA-256 cryptographic hash from a given string payload.
-    Args:
-        data_string (str): The input string to be hashed.
-    Returns:
-        str: The hexadecimal representation of the computed hash.
-    """
-    return hashlib.sha256(data_string.encode('utf-8')).hexdigest()
-
 def inject_png_metadata(file_path, comment_text):
     """
     Injects custom cryptographic validation seals and metadata into a generated image file without altering its visual pixel payload.
@@ -215,7 +206,8 @@ def audit_png_image_outputs(folder_path, parent_root=None):
 
     try:
         valid_exts = {".png"}
-        files = [f for f in Path(folder_path).iterdir() if f.is_file() and f.suffix.lower() in valid_exts]
+        files = sorted(f for f in Path(folder_path).rglob("*")
+            if f.is_file() and f.suffix.lower() in valid_exts)
         
         if not files:
             return "No valid images found in the selected folder."
@@ -227,7 +219,7 @@ def audit_png_image_outputs(folder_path, parent_root=None):
                 info = im.info
                 
                 if "DigitalSeal" not in info:
-                    report.append(f"{file_path.name}: UNPROTECTED (Data integrity compromised)")
+                    report.append(f"{file_path.relative_to(folder_path)}: UNPROTECTED (Data integrity compromised)")
                     continue
                     
                 saved_seal = info["DigitalSeal"]
@@ -235,11 +227,11 @@ def audit_png_image_outputs(folder_path, parent_root=None):
                 current_seal = hashlib.sha256(raw_pixels).hexdigest()
                 
                 if current_seal == saved_seal:
-                    report.append(f"{file_path.name}: VALID (Authentic pixel data)")
+                    report.append(f"{file_path.relative_to(folder_path)}: VALID (Authentic pixel data)")
                 else:
-                    report.append(f"{file_path.name}: VIOLATED (Data integrity compromised)")
+                    report.append(f"{file_path.relative_to(folder_path)}: VIOLATED (Data integrity compromised)")
             except Exception as e:
-                report.append(f"{file_path.name}: ERROR (Could not read image metadata: {e})")
+                report.append(f"{file_path.relative_to(folder_path)}: ERROR (Could not read image metadata: {e})")
 
         return "\n".join(report)
 
@@ -407,7 +399,15 @@ class QueueLogger(logging.Handler):
 # 5. CORE IMAGE PROCESSING LOGIC
 # The main objective of the application: detects and measures spheroids
 # =============================================================================
-def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_dir, save_output=True, out_color="color", draw_scale_bar=True, scale_bar_mm=1.0, save_clean_image=True, processing_mode="Automatic", analysis_mode="brightfield", ui_mode="Isolated Spheroid (One per image)", denoise_filter="bilateral"):
+def process_spheroid_image(
+        img_origin, file_origin, mm_per_pixel, output_base_dir, 
+        save_output=True, out_color="color", 
+        draw_scale_bar=True, scale_bar_mm=1.0, 
+        save_clean_image=True, 
+        processing_mode="Automatic", analysis_mode="brightfield", 
+        ui_mode="Isolated Spheroid (One per image)", denoise_filter="bilateral", 
+        ai_model=None, save_mask_image=False
+        ):
     """
     Core computer algorithm. Applies custom bilateral filtering, dynamic Otsu thresholding, and morphological operations to segment and measure organoid/spheroid structures.
     Returns:
@@ -421,31 +421,33 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
 
     gray_sphe = cv2.cvtColor(img_origin, cv2.COLOR_BGR2GRAY)
     h, w = gray_sphe.shape
-    small_gray = cv2.resize(gray_sphe, (w // 10, h // 10), interpolation=cv2.INTER_LINEAR)
-    small_bg = cv2.GaussianBlur(small_gray, (0, 0), sigmaX=15, sigmaY=15)
-    background = cv2.resize(small_bg, (w, h), interpolation=cv2.INTER_LINEAR)
-    flatfield = cv2.divide(gray_sphe, background, scale=255)
-    if str(denoise_filter).lower() == "gaussian":
-        used_filter_label = "Gaussian"
-        blur_sphe = cv2.GaussianBlur(flatfield, (9, 9), 0)
+    if ai_model is not None:
+        used_filter_label = ai_model.get_filter_label()
+        thresh_sphe = ai_model.predict_mask(img_origin)
+        contours_sphe, _ = cv2.findContours(thresh_sphe, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     else:
-        used_filter_label = "Bilateral"
-        blur_sphe = cv2.bilateralFilter(flatfield, 9, 75, 75)
+        small_gray = cv2.resize(gray_sphe, (w // 10, h // 10), interpolation=cv2.INTER_LINEAR)
+        small_bg = cv2.GaussianBlur(small_gray, (0, 0), sigmaX=15, sigmaY=15)
+        background = cv2.resize(small_bg, (w, h), interpolation=cv2.INTER_LINEAR)
+        flatfield = cv2.divide(gray_sphe, background, scale=255)
+        if str(denoise_filter).lower() == "gaussian":
+            used_filter_label = "Gaussian"
+            blur_sphe = cv2.GaussianBlur(flatfield, (9, 9), 0)
+        else:
+            used_filter_label = "Bilateral"
+            blur_sphe = cv2.bilateralFilter(flatfield, 9, 75, 75)
+        if analysis_mode == "fluorescence":
+            _, thresh_sphe = cv2.threshold(blur_sphe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        else:
+            _, thresh_sphe = cv2.threshold(blur_sphe, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
 
-    if analysis_mode == "fluorescence":
-        _, thresh_sphe = cv2.threshold(blur_sphe, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    else:
-        _, thresh_sphe = cv2.threshold(blur_sphe, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-
-    kernel_sphe = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
-    opened_sphe = cv2.morphologyEx(thresh_sphe, cv2.MORPH_OPEN, kernel_sphe, iterations=1)
-    closed_sphe = cv2.morphologyEx(opened_sphe, cv2.MORPH_CLOSE, kernel_sphe, iterations=3)
-    contours_sphe, _ = cv2.findContours(closed_sphe, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    cv2.drawContours(thresh_sphe, contours_sphe, -1, 255, -1)
-    closed_sphe = thresh_sphe
+        kernel_sphe = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+        opened_sphe = cv2.morphologyEx(thresh_sphe, cv2.MORPH_OPEN, kernel_sphe, iterations=1)
+        closed_sphe = cv2.morphologyEx(opened_sphe, cv2.MORPH_CLOSE, kernel_sphe, iterations=3)
+        contours_sphe, _ = cv2.findContours(closed_sphe, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        cv2.drawContours(thresh_sphe, contours_sphe, -1, 255, -1)
     
     min_area = 2500
-    h, w = gray_sphe.shape
     sphe_found = []
 
     if ui_mode == "Isolated Spheroid (One per image)":
@@ -603,7 +605,7 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
                     cv2.putText(clean_img, text_bar, (30 + (bar_px - tw) // 2, ch_clean - 45 + th + 5), font, 0.6, (0,0,0), 3)
         else:
             if save_output: log_buffer.append("No organoid detected.")
-            rows_list.append({"Image": file_origin, "Analysis_Mode": ui_mode, "Object_ID": "None", "Processing_Mode": processing_mode, "Area_px": 0})
+            rows_list.append({"Image": file_origin, "Analysis_Mode": ui_mode, "Object_ID": "None", "Filter": used_filter_label, "Processing_Mode": processing_mode, "Area_px": 0})
 
     elif ui_mode == "Spheroid Scanning (Multiple per image)":
         if sphe_found:
@@ -670,7 +672,7 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
                 rows_list.append(row_result)
         else:
             if save_output: log_buffer.append("No organoids detected in scanning.")
-            rows_list.append({"Image": file_origin, "Analysis_Mode": ui_mode, "Object_ID": "None", "Processing_Mode": processing_mode, "Area_px": 0})
+            rows_list.append({"Image": file_origin, "Analysis_Mode": ui_mode, "Object_ID": "None", "Filter": used_filter_label, "Processing_Mode": processing_mode, "Area_px": 0})
 
     if out_color.lower() in ["bw", "grayscale", "greyscale"]:
         visual_img = cv2.cvtColor(visual_img, cv2.COLOR_BGR2GRAY)
@@ -702,7 +704,7 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
             return bordered
 
         img1_fmt = detail_font_style(img1, "Original")
-        img2_fmt = detail_font_style(img2, "Threshold")
+        img2_fmt = detail_font_style(img2, "AI Mask" if ai_model is not None else "Threshold")
         img3_fmt = detail_font_style(img3, "Validation")
 
         detail_matrix = cv2.hconcat([img1_fmt, img2_fmt, img3_fmt])
@@ -716,10 +718,20 @@ def process_spheroid_image(img_origin, file_origin, mm_per_pixel, output_base_di
         meta_circ = rows_list[0]["Circularity"] if "Circularity" in rows_list[0] else 0
         inject_png_metadata(quant_full_path, f"Spheroid Metrics - Base Area: {meta_area}px, Circularity: {meta_circ:.4f}")
 
-        if scale_drawn and save_clean_image and ui_mode == "Isolated Spheroid (One per image)": 
-            clean_full_path = os.path.join(output_base_dir, f"{name_base}_clean.png")
+        if scale_drawn and save_clean_image and ui_mode == "Isolated Spheroid (One per image)":
+            clean_dir = os.path.join(output_base_dir, "Clean")
+            os.makedirs(clean_dir, exist_ok=True)
+            clean_full_path = os.path.join(clean_dir, f"{name_base}_clean.png")
             cv2_imwrite_unicode(clean_full_path, clean_img)
             inject_png_metadata(clean_full_path, "Clean isolated spheroid segment with anchored scale bar.")
+
+        if save_mask_image:
+            mask_dir = os.path.join(output_base_dir, "Mask")
+            os.makedirs(mask_dir, exist_ok=True)
+            mask_full_path = os.path.join(mask_dir, f"{name_base}_mask.png")
+            cv2_imwrite_unicode(mask_full_path, thresh_sphe)
+            mask_source = f"({used_filter_label})" if ai_model is not None else f"Threshold ({used_filter_label})"
+            inject_png_metadata(mask_full_path, f"Binary segmentation mask generated via {mask_source}.")
 
     if save_output and log_buffer:
         print("\n".join(log_buffer))
@@ -1116,7 +1128,7 @@ def load_and_group_carcinometer_sheets(file_paths):
 
   return master_df
 
-def apply_group_mapping(master_df, mapping_dict, confirm_discard=True):
+def apply_group_mapping(master_df, mapping_dict):
   """Applies structured factor assignments and constructs combined 'Group' labels."""
   df = master_df.copy()
   df["Group"] = None
@@ -2168,6 +2180,10 @@ class CarcinoMeterApp:
         self.var_folder = tk.StringVar(master=self.root)
         self.var_filter = tk.StringVar(master=self.root, value="Bilateral")
         self._last_valid_filter = "Bilateral"
+        self.ai_model = None
+        self.ai_onnx_path = ""
+        self.ai_json_path = ""
+        self.var_ai_status = tk.StringVar(master=self.root, value="No model loaded")
         self.var_ext = tk.StringVar(master=self.root)
         self.var_csv = tk.StringVar(master=self.root, value="USA")
         self.var_mode = tk.StringVar(master=self.root, value="Brightfield")
@@ -2177,6 +2193,7 @@ class CarcinoMeterApp:
         self.var_scale_active = tk.BooleanVar(master=self.root, value=True)
         self.var_scale_len = tk.StringVar(master=self.root, value="1.0")
         self.var_clean_img = tk.BooleanVar(master=self.root, value=True)
+        self.var_mask_img = tk.BooleanVar(master=self.root, value=False)
         self.bio_exp_view_mode = tk.StringVar(master=self.root, value="All Experiments (Combined)")
         self.bio_exp_filter_var = tk.StringVar(master=self.root, value="All")
 
@@ -2317,6 +2334,34 @@ class CarcinoMeterApp:
         self.entry_factor.pack(side=tk.RIGHT)
         ttk.Button(self.set_frame, text="Generate Factor...", command=self.open_calibrator).pack(fill=tk.X, pady=2)
 
+        self.filter_frame = ttk.LabelFrame(self.set_frame, text="Segmentation / Filter", padding=6)
+        self.filter_frame.pack(fill=tk.X, pady=(6, 4))
+        f_filt_row = ttk.Frame(self.filter_frame)
+        f_filt_row.pack(fill=tk.X)
+        ttk.Label(f_filt_row, text="Method:").pack(side=tk.LEFT)
+        self.combo_filter = ttk.Combobox(
+            f_filt_row,
+            textvariable=self.var_filter,
+            values=["Bilateral", "Gaussian", "AI Model"],
+            width=16,
+            state="readonly",
+        )
+        self.combo_filter.pack(side=tk.RIGHT)
+        self.combo_filter.bind("<<ComboboxSelected>>", self.on_filter_selected)
+        self.ai_subframe = ttk.Frame(self.filter_frame)
+        ttk.Label(
+            self.ai_subframe,
+            textvariable=self.var_ai_status,
+            font=("Arial", 8, "italic"),
+            foreground="#005580",
+            wraplength=310,
+        ).pack(anchor="w", pady=(4, 2))
+        ttk.Button(
+            self.ai_subframe,
+            text="Change Model...",
+            command=lambda: self.open_ai_model_dialog(revert_on_cancel=False),
+        ).pack(fill=tk.X)
+
         g_frame = ttk.Frame(self.set_frame); g_frame.pack(fill=tk.X, pady=5)
         g_frame.columnconfigure(1, weight=1)
         ttk.Label(g_frame, text="CSV Format:").grid(row=0, column=0, sticky="w", pady=2)
@@ -2329,10 +2374,6 @@ class CarcinoMeterApp:
         ttk.Combobox(g_frame, textvariable=self.var_mode, values=["Brightfield", "Fluorescence"], width=12, state="readonly").grid(row=2, column=1, sticky="e")
         ttk.Label(g_frame, text="Output Color:").grid(row=3, column=0, sticky="w", pady=2)
         ttk.Combobox(g_frame, textvariable=self.var_color, values=["Color", "Grayscale"], width=12, state="readonly").grid(row=3, column=1, sticky="e")
-        ttk.Label(g_frame, text="Denoise Filter:").grid(row=4, column=0, sticky="w", pady=2)
-        self.combo_filter = ttk.Combobox(g_frame, textvariable=self.var_filter, values=["Bilateral", "Gaussian", "Placeholder"], width=12, state="readonly")
-        self.combo_filter.grid(row=4, column=1, sticky="e")
-        self.combo_filter.bind("<<ComboboxSelected>>", self.on_filter_selected)
 
         self.sb_frame = ttk.Frame(self.set_frame); self.sb_frame.pack(fill=tk.X, pady=5)
         self.chk_scale = ttk.Checkbutton(self.sb_frame, text="Scale Bar", variable=self.var_scale_active, command=self.toggle_scale_entry)
@@ -2347,6 +2388,10 @@ class CarcinoMeterApp:
         self.clean_frame = ttk.Frame(self.set_frame); self.clean_frame.pack(fill=tk.X, pady=(0, 5))
         self.chk_clean = ttk.Checkbutton(self.clean_frame, text="Generate Clean Images", variable=self.var_clean_img)
         self.chk_clean.pack(side=tk.LEFT)
+
+        self.mask_frame = ttk.Frame(self.set_frame); self.mask_frame.pack(fill=tk.X, pady=(0, 5))
+        self.chk_mask = ttk.Checkbutton(self.mask_frame, text="Generate Mask Images", variable=self.var_mask_img)
+        self.chk_mask.pack(side=tk.LEFT)
 
         log_frame = ttk.LabelFrame(left, text="Event Log", padding=5)
         log_frame.pack(side=tk.BOTTOM, fill=tk.BOTH, expand=True, pady=5)
@@ -2464,16 +2509,128 @@ class CarcinoMeterApp:
 
     def on_filter_selected(self, event=None):
         selected = self.var_filter.get()
-        if selected == "Placeholder":
-            messagebox.showinfo(
-                "Filter In Progress",
-                ("This filter is currently in progress. Reverting to default"),
-                parent=self.root,
-            )
-            self.var_filter.set("Bilateral")
-            self._last_valid_filter = "Bilateral"
+        if selected == "AI Model":
+            if not ai.ONNX_AVAILABLE:
+                messagebox.showerror(
+                    "ONNX Runtime Missing",
+                    "AI segmentation requires 'onnxruntime'.\n"
+                    f"Details: {ai.ONNX_IMPORT_ERROR}\n\nReverting to {self._last_valid_filter}.",
+                    parent=self.root,
+                )
+                self.var_filter.set(self._last_valid_filter)
+                return
+
+            if self.ai_model is None:
+                self.open_ai_model_dialog(revert_on_cancel=True)
+            else:
+                self._last_valid_filter = "AI Model"
+                self.ai_subframe.pack(fill=tk.X, pady=(2, 0))
         else:
             self._last_valid_filter = selected
+            self.ai_subframe.pack_forget()
+
+    def open_ai_model_dialog(self, revert_on_cancel=False):
+        win = tk.Toplevel(self.root)
+        win.title("Load Segmentation Model")
+        win.geometry("540x210")
+        win.resizable(False, False)
+        win.transient(self.root)
+        win.grab_set()
+
+        main_fr = ttk.Frame(win, padding=14)
+        main_fr.pack(fill=tk.BOTH, expand=True)
+
+        ttk.Label(
+            main_fr,
+            text="Select a ONNX model (.onnx) and its config file (.json):",
+            font=("Arial", 10, "bold"),
+        ).pack(anchor="w")
+        ttk.Label(
+            main_fr,
+            text="Tip: If both files are in the same folder, selecting either one fills the pair automatically.",
+            font=("Arial", 8, "italic"),
+            foreground="gray",
+        ).pack(anchor="w", pady=(2, 10))
+
+        var_onnx = tk.StringVar(value=self.ai_onnx_path)
+        var_json = tk.StringVar(value=self.ai_json_path)
+
+        def browse_file(kind):
+            if kind == "onnx":
+                ft = [("ONNX Model", "*.onnx"), ("All Files", "*.*")]
+                title = "Select ONNX Model File"
+            else:
+                ft = [("Model Config JSON", "*.json"), ("All Files", "*.*")]
+                title = "Select Model JSON Config File"
+
+            chosen = filedialog.askopenfilename(title=title, filetypes=ft, parent=win)
+            if not chosen:
+                return
+
+            paired_onnx, paired_json = ai.resolve_model_pair(chosen)
+            if kind == "onnx":
+                var_onnx.set(chosen)
+                if paired_json:
+                    var_json.set(str(paired_json))
+            else:
+                var_json.set(chosen)
+                if paired_onnx:
+                    var_onnx.set(str(paired_onnx))
+
+        # ONNX
+        r1 = ttk.Frame(main_fr); r1.pack(fill=tk.X, pady=4)
+        ttk.Label(r1, text="ONNX File:", width=11).pack(side=tk.LEFT)
+        ttk.Entry(r1, textvariable=var_onnx).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=5)
+        ttk.Button(r1, text="Browse...", command=lambda: browse_file("onnx")).pack(side=tk.RIGHT)
+
+        # JSON
+        r2 = ttk.Frame(main_fr); r2.pack(fill=tk.X, pady=4)
+        ttk.Label(r2, text="JSON Config:", width=11).pack(side=tk.LEFT)
+        ttk.Entry(r2, textvariable=var_json).pack(side=tk.LEFT, fill=tk.X, expand=True, padx=5)
+        ttk.Button(r2, text="Browse...", command=lambda: browse_file("json")).pack(side=tk.RIGHT)
+
+        def cancel_dialog():
+            win.destroy()
+            if revert_on_cancel and self.ai_model is None:
+                self.var_filter.set(self._last_valid_filter)
+                self.ai_subframe.pack_forget()
+
+        def confirm_load():
+            onnx_p = var_onnx.get().strip()
+            json_p = var_json.get().strip()
+            if not onnx_p or not json_p:
+                messagebox.showwarning(
+                    "Missing Files",
+                    "Please select both the .onnx model file and its .json configuration file.",
+                    parent=win,
+                )
+                return
+
+            try:
+                model = ai.ONNXSegmentationModel(onnx_p, json_p)
+            except Exception as err:
+                messagebox.showerror(
+                    "Model Load Error",
+                    f"Could not initialize the selected model:\n\n{err}",
+                    parent=win,
+                )
+                return
+
+            self.ai_model = model
+            self.ai_onnx_path = onnx_p
+            self.ai_json_path = json_p
+            self.var_ai_status.set(model.get_summary())
+            self.var_filter.set("AI Model")
+            self._last_valid_filter = "AI Model"
+            self.ai_subframe.pack(fill=tk.X, pady=(2, 0))
+            print(f"Loaded segmentation model: {model.get_summary()}")
+            win.destroy()
+
+        btn_fr = ttk.Frame(main_fr); btn_fr.pack(fill=tk.X, side=tk.BOTTOM, pady=(14, 0))
+        ttk.Button(btn_fr, text="Cancel", command=cancel_dialog).pack(side=tk.LEFT)
+        ttk.Button(btn_fr, text="Load Model", style="Accent.TButton", command=confirm_load).pack(side=tk.RIGHT)
+
+        win.protocol("WM_DELETE_WINDOW", cancel_dialog)
     
     def _check_factor_state(self, *args):
         factor = self.get_safe_float(self.var_factor)
@@ -2499,6 +2656,8 @@ class CarcinoMeterApp:
             self.set_frame.pack(fill=tk.X, pady=10)
             self.sb_frame.pack(fill=tk.X, pady=5)
             self.clean_frame.pack(fill=tk.X, pady=(0, 5))
+            self.mask_frame.pack_forget()
+            self.mask_frame.pack(fill=tk.X, pady=(0, 5))
             self.analysis_set_frame.pack_forget()
             
         elif selected_mode == "Spheroid Scanning (Multiple per image)":
@@ -2975,7 +3134,6 @@ class CarcinoMeterApp:
       tree.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
       tree_scroll.pack(side=tk.RIGHT, fill=tk.Y)
 
-      all_records = []
       existing_treatments = set()
       existing_times = set()
       existing_experiments = set()
@@ -3847,10 +4005,8 @@ class CarcinoMeterApp:
             if "Time_Num" not in df.columns and "Time" in df.columns:
                 df["Time_Num"] = df["Time"].astype(str).str.replace(",", ".", regex=False).str.extract(r"(\d+(?:\.\d+)?)")[0].astype(float).fillna(0)
 
-            df_plot = df.copy()
             ftype = self.heatmap_filter_type.get() if hasattr(self, 'heatmap_filter_type') else "All Data"
             fval = self.heatmap_filter_val.get() if hasattr(self, 'heatmap_filter_val') else "All"
-            df_plot = df.copy()
             for col in feat_cols:
                 df_plot[col] = pd.to_numeric(df_plot[col].astype(str).str.replace(",", ".", regex=False),errors="coerce")
 
@@ -4316,6 +4472,13 @@ class CarcinoMeterApp:
         if messagebox.askyesno("Reset", "Reset all?"):
             self.var_factor.set("0.0"); self.var_folder.set(""); self.var_ext.set(""); self.img_list = []
             self.lbl_status.config(text="Load folder."); self.show_menu(); print("User requested reset.")
+            self.ai_model = None
+            self.ai_onnx_path = ""
+            self.ai_json_path = ""
+            self.var_ai_status.set("No AI model loaded")
+            self.var_filter.set("Bilateral")
+            self._last_valid_filter = "Bilateral"
+            self.ai_subframe.pack_forget()
 
     def load_folder(self):
         d = filedialog.askdirectory()
@@ -4376,8 +4539,11 @@ class CarcinoMeterApp:
 
     def measure_manual(self):
         if self.processed_img_display is None: return
-        
         print(f"Manual processing started for {self.current_manual_path.name}")
+        active_ai = self.ai_model if self.var_filter.get() == "AI Model" else None
+        if self.var_filter.get() == "AI Model" and active_ai is None:
+            messagebox.showwarning("AI Model Required", "Please load a model (.onnx + .json) first.")
+            return
         
         f = Path(self.var_folder.get())
         out = f / f"{f.name}_CarcinoMeter"
@@ -4390,8 +4556,10 @@ class CarcinoMeterApp:
             save_output=True, out_color=self.var_color.get().lower(), 
             draw_scale_bar=self.var_scale_active.get(), scale_bar_mm=s_bar,
             save_clean_image=self.var_clean_img.get(),
+            save_mask_image=self.var_mask_img.get(),
             processing_mode="Manual", analysis_mode=self.var_mode.get().lower(),
             ui_mode=self.analysis_mode.get(), denoise_filter=self.var_filter.get(),
+            ai_model=active_ai,
         )
         self.display_img(v_img)
         
@@ -4402,6 +4570,10 @@ class CarcinoMeterApp:
         if not hasattr(self, 'is_running'): self.is_running = False
         if not hasattr(self, 'abort_requested'): self.abort_requested = False
         if self.is_running:
+            return
+        active_ai = self.ai_model if self.var_filter.get() == "AI Model" else None
+        if self.var_filter.get() == "AI Model" and active_ai is None:
+            messagebox.showwarning("AI Model Required", "Please load a model (.onnx + .json) first.")
             return
             
         self.is_running = True
@@ -4416,10 +4588,12 @@ class CarcinoMeterApp:
             'factor': self.get_safe_float(self.var_factor),
             'scale_len': self.get_safe_float(self.var_scale_len),
             'scale_active': self.var_scale_active.get(),
-            'clean_img': self.var_clean_img.get(),
             'csv_format': self.var_csv.get(),
+            'clean_img': self.var_clean_img.get(),
+            'mask_img': self.var_mask_img.get(),
             'ui_mode': self.analysis_mode.get(),
-            'denoise_filter': self.var_filter.get()
+            'denoise_filter': self.var_filter.get(),
+            'ai_model': active_ai,
         }
         
         self.prog['maximum'] = len(self.img_list)
@@ -4460,9 +4634,11 @@ class CarcinoMeterApp:
                     draw_scale_bar=settings['scale_active'], 
                     scale_bar_mm=s_bar,
                     save_clean_image=settings['clean_img'],
+                    save_mask_image=settings.get('mask_img', False),
                     analysis_mode=settings['mode'].lower(),
                     ui_mode=settings['ui_mode'],
-                    denoise_filter=settings.get("denoise_filter", "Bilateral")
+                    denoise_filter=settings.get("denoise_filter", "Bilateral"),
+                    ai_model=settings.get("ai_model")
                 )
                 return rows_list
             except Exception as e:
@@ -4470,13 +4646,17 @@ class CarcinoMeterApp:
                 return []
         completed = 0
 
-        cores_count = os.cpu_count()
-        if cores_count is None or cores_count <= 1:
+        if settings.get("ai_model") is not None:
             allocated_cores = 1
-        elif cores_count > 4:
-            allocated_cores = 4
+            print(f"Batch mode active for {settings['ai_model'].get_filter_label()} (ONNX Runtime manages CPU threads).")
         else:
-            allocated_cores = 2
+            cores_count = os.cpu_count()
+            if cores_count is None or cores_count <= 1:
+                allocated_cores = 1
+            elif cores_count > 4:
+                allocated_cores = 4
+            else:
+                allocated_cores = 2
         with ThreadPoolExecutor(max_workers=allocated_cores) as executor:
             processing_queue = {executor.submit(process_single_image, p): p for p in self.img_list}
             

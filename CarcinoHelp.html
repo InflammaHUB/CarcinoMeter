@@ -271,10 +271,11 @@
                 <a href="#intro" class="sidebar-link" onclick="toggleSidebarMobile()">1. What is CarcinoMeter?</a>
                 <a href="#photos" class="sidebar-link" onclick="toggleSidebarMobile()">2. How to Take Good Photos</a>
                 <a href="#gui" class="sidebar-link" onclick="toggleSidebarMobile()">3. Using the GUI</a>
-                <a href="#output" class="sidebar-link" onclick="toggleSidebarMobile()">4. Understanding Outputs</a>
-                <a href="#bioanalysis" class="sidebar-link" onclick="toggleSidebarMobile()">5. Bioanalysis & Kinetics</a>
-                <a href="#audit" class="sidebar-link" onclick="toggleSidebarMobile()">6. Cryptography & Auditing</a>
-                <a href="#logs" class="sidebar-link" onclick="toggleSidebarMobile()">7. Log Files</a>
+                <a href="#filters-ai" class="sidebar-link" onclick="toggleSidebarMobile()">4. Filters & AI Segmentation</a>
+                <a href="#output" class="sidebar-link" onclick="toggleSidebarMobile()">5. Understanding Outputs</a>
+                <a href="#bioanalysis" class="sidebar-link" onclick="toggleSidebarMobile()">6. Bioanalysis & Kinetics</a>
+                <a href="#audit" class="sidebar-link" onclick="toggleSidebarMobile()">7. Cryptography & Auditing</a>
+                <a href="#logs" class="sidebar-link" onclick="toggleSidebarMobile()">8. Log Files</a>
                 <div class="sidebar-footer">
                     <a href="https://github.com/InflammaHUB/CarcinoMeter" target="_blank" class="sidebar-link" style="color: #dc2626;">
                         <span class="flex items-center space-x-1">
@@ -357,10 +358,11 @@
                                     </ul>
                                 </li>
                                 <li>
-                                    <strong class="font-semibold text-slate-900">Denoise Filter:</strong> Choose the smoothing filter applied before Otsu thresholding:
+                                    <strong class="font-semibold text-slate-900">Segmentation Method:</strong> Choose how the foreground mask is generated:
                                     <ul class="list-square list-outside pl-6 mt-2 space-y-2 text-base">
-                                        <li><strong>Bilateral</strong> (Default)<strong>:</strong> Smooths noise while preserving sharp spheroid edges.</li>
-                                        <li><strong>Gaussian:</strong> Useful when analyzing irregular boundaries and cellular projections/protrusions.</li>
+                                        <li><strong>Bilateral</strong> (Default): smooths noise while preserving sharp spheroid edges before Otsu thresholding.</li>
+                                        <li><strong>Gaussian:</strong> applies uniform smoothing, which can be useful for images with irregular boundaries or cellular projections.</li>
+                                        <li><strong>AI Model:</strong> uses a compatible ONNX segmentation model and its JSON configuration instead of Otsu thresholding.</li>
                                     </ul>
                                 </li>
                                 <li>
@@ -402,6 +404,16 @@
                                         <strong>Conversion Factor:</strong>
                                         <p>Enter the factor to convert pixels to millimeters manually, or click <strong>Generate Factor...</strong> to calculate it visually. In the Calibration Window, load your ruler image. The program will <strong>automatically attempt to detect your scale bar</strong>! If it fails or is incorrect, use your <strong>mouse wheel to zoom in</strong> and click and drag to draw the measurement line manually.</p>
                                     </li>
+                                    <li>
+                                        <strong>Segmentation / Filter:</strong>
+                                        <p>Choose the method used to create the binary mask before measuring the objects:</p>
+                                        <ul class="list-square list-outside pl-6 mt-2 space-y-1 text-base">
+                                            <li><code>Bilateral</code> (default): preserves boundaries while reducing image noise.</li>
+                                            <li><code>Gaussian</code>: applies uniform smoothing for images with granular noise or fine projections.</li>
+                                            <li><code>AI Model</code>: uses a compatible <code>.onnx</code> model together with its <code>.json</code> configuration. When selected for the first time, the program opens the model-loading window. If a model is already loaded, <strong>Change Model...</strong> allows replacing it.</li>
+                                        </ul>
+                                        <p class="mt-2 text-sm text-slate-600">The selected method is saved in the CSV <code>Filter</code> column. Section 4 below explains each option in detail.</p>
+                                    </li>
                                     <li><strong>CSV Format:</strong> Choose <code>USA</code> (commas) or <code>BRA</code> (semicolons) based on your region's Excel settings.</li>
                                     <li><strong>File Extension:</strong> Type your image format (e.g., <code>png</code>, <code>jpg</code>, <code>tif</code>) without the dot.</li>
                                     <li>
@@ -413,6 +425,7 @@
                                     </li>
                                     <li><strong>Output Color:</strong> Choose if the visual output files should be generated in <code>Color</code> or <code>Grayscale</code> (ideal for printing).</li>
                                     <li><strong>Scale Bar:</strong> Check the box and set the size in mm to automatically draw a scale bar on the processed images.</li>
+                                    <li><strong>Generate Mask Images:</strong> Enables export of the binary segmentation mask used for measurements. This option is useful for validating both traditional and AI-based segmentation.</li>
                                 </ul>
                                 
                                 <div class="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-800 p-4 mt-6" role="alert">
@@ -447,8 +460,89 @@
                         </div>
                     </section>
 
+                    <section id="filters-ai" class="mb-8">
+                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">4. Segmentation Filters &amp; AI Models</h2>
+
+                        <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm text-base md:text-lg leading-relaxed space-y-8">
+                            <p>CarcinoMeter offers three segmentation methods. The selected method defines how the binary mask is created, but all methods feed the same contour extraction and morphometric measurement pipeline. The method is recorded in the <code>Filter</code> column of the CSV for traceability.</p>
+
+                            <div class="border-t border-gray-200 pt-8">
+                                <h3 class="text-xl font-bold mb-3">Traditional filters: Bilateral and Gaussian</h3>
+                                <p class="mb-4">These methods are recommended when the organoid or spheroid has good contrast and a well-defined boundary.</p>
+                                <ul class="list-disc list-outside pl-5 space-y-3">
+                                    <li>
+                                        <strong>Bilateral (default):</strong> reduces noise while preserving edges. It is usually the safest starting point because it limits excessive smoothing of the biological boundary.
+                                    </li>
+                                    <li>
+                                        <strong>Gaussian:</strong> applies a more uniform blur. It can help with granular noise or fine protrusions, but excessive smoothing may reduce the apparent perimeter or merge nearby structures.
+                                    </li>
+                                    <li>
+                                        <strong>Processing sequence:</strong> both filters first compensate for uneven illumination, then smooth the image, apply Otsu thresholding according to the selected analysis mode, and finish with morphological opening and closing to remove small artifacts and close gaps.
+                                    </li>
+                                    <li>
+                                        <strong>Brightfield vs. Fluorescence:</strong> for brightfield images, the organoid is expected to be darker than the background; for fluorescence images, the object is expected to be brighter. Select the correct <strong>Analysis Mode</strong> so the threshold polarity is applied correctly.
+                                    </li>
+                                </ul>
+                                <div class="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-800 p-4 mt-6" role="alert">
+                                    <p class="font-bold">How to compare filters</p>
+                                    <p class="mt-2">Run the same images with Bilateral and Gaussian, enable <strong>Generate Mask Images</strong>, and compare the masks in the <code>Mask</code> folder with the <code>_detail.png</code> files. Choose the filter that produces a single, continuous object without holes, disconnected fragments, or background contamination.</p>
+                                </div>
+                            </div>
+
+                            <div class="border-t border-gray-200 pt-8">
+                                <h3 class="text-xl font-bold mb-3">AI segmentation with ONNX models</h3>
+                                <p class="mb-4">The <strong>AI Model</strong> option replaces Otsu thresholding with a deep-learning prediction generated by ONNX Runtime. The model outputs a probability map, which is converted into a binary mask using the threshold defined in the model configuration.</p>
+
+                                <div class="bg-sky-100 border-l-4 border-sky-500 text-sky-800 p-4 mb-6" role="alert">
+                                    <p class="font-bold">InflammaU-Net</p>
+                                    <p class="mt-2"><a href="https://github.com/carvalho-bea/InflammaU-Net" target="_blank" rel="noopener noreferrer" class="font-semibold" style="text-decoration: underline;">InflammaU-Net</a> is a U-Net neural network developed for automated segmentation of 3D spheroids and organoids in microscopy. It is available as a compatible reference model for use with CarcinoMeter, subject to the model files and usage instructions provided in its repository.</p>
+                                </div>
+
+                                <h4 class="text-lg font-bold mb-2">Required files</h4>
+                                <ul class="list-disc list-outside pl-5 space-y-2 mb-4">
+                                    <li><code>.onnx</code>: the trained neural-network model.</li>
+                                    <li><code>.json</code>: the model contract describing input size, channels, layout, normalization, output format, threshold, and spatial preprocessing.</li>
+                                    <li>Both files must remain available together. They are not embedded in the CarcinoMeter executable.</li>
+                                </ul>
+
+                                <h4 class="text-lg font-bold mb-2">Loading a model</h4>
+                                <ol class="list-decimal list-outside pl-5 space-y-3">
+                                    <li>In <strong>Segmentation / Filter</strong>, select <code>AI Model</code>.</li>
+                                    <li>If no model is loaded, the <strong>Load Segmentation Model</strong> window opens automatically.</li>
+                                    <li>Choose the <code>.onnx</code> file and the corresponding <code>.json</code> file. If both files are in the same folder and share the same base name, selecting either one can automatically locate the companion file.</li>
+                                    <li>Click <strong>Load Model</strong>. CarcinoMeter validates the files and displays a summary with the model name, input dimensions, threshold, and preprocessing mode.</li>
+                                    <li>To replace a loaded model later, click <strong>Change Model...</strong>.</li>
+                                </ol>
+
+                                <h4 class="text-lg font-bold mt-6 mb-2">What the JSON configuration controls</h4>
+                                <ul class="list-disc list-outside pl-5 space-y-2">
+                                    <li><strong>Input tensor:</strong> name, layout (<code>NCHW</code> or <code>NHWC</code>), channels, dimensions, color order, and normalization.</li>
+                                    <li><strong>Preprocessing:</strong> direct resize, letterbox padding, centered square crop, or overlapping tiles. Tiled inference preserves the full field of view and blends neighboring predictions to reduce seams.</li>
+                                    <li><strong>Output tensor:</strong> class selection, logits/probability activation, threshold, and restoration to the original image size.</li>
+                                    <li><strong>Model identity:</strong> the name recorded in the CSV <code>Filter</code> column.</li>
+                                </ul>
+
+                                <h4 class="text-lg font-bold mt-6 mb-2">Running inference</h4>
+                                <p>After loading the model, run <strong>Automatic Batch Analysis</strong> or <strong>Manual Processing</strong> normally. The AI model is applied to every image in the selected workflow. In the diagnostic output, the mask panel is labeled <strong>AI Mask</strong>. Enable <strong>Generate Mask Images</strong> to save the final binary mask in the <code>Mask</code> subfolder.</p>
+
+                                <div class="bg-blue-100 border-l-4 border-blue-500 text-blue-800 p-4 mt-6" role="alert">
+                                    <p class="font-bold">Validation and reproducibility</p>
+                                    <p class="mt-2">AI segmentation is a prediction and must be visually validated. Inspect the <code>_detail.png</code> and exported mask, confirm that the object is complete and that no background regions are included, and compare a representative subset against manual annotations or a trusted reference. Keep the exact <code>.onnx</code> and <code>.json</code> files with your analysis records because changing either file may change the result.</p>
+                                </div>
+
+                                <h4 class="text-lg font-bold mt-6 mb-2">Common errors</h4>
+                                <ul class="list-disc list-outside pl-5 space-y-2">
+                                    <li><strong>ONNX Runtime missing:</strong> reinstall the current CarcinoMeter build or, when running from source, install the dependencies from <code>requirements.txt</code>.</li>
+                                    <li><strong>Could not resolve model pair:</strong> select both files explicitly or place them in the same folder with matching names.</li>
+                                    <li><strong>Input/output mismatch:</strong> the JSON contract does not match the ONNX tensor. Use the configuration supplied with the model and do not edit it without validating the new settings.</li>
+                                    <li><strong>No object detected:</strong> check the AI mask, model threshold, image preparation, and whether the image is compatible with the model's training domain.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </section>
+
                     <section id="output" class="mb-8">
-                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">4. Understanding Your Output Files</h2>
+                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">5. Understanding Your Output Files</h2>
                         
                         <div class="mb-8">
                             <h3 class="text-xl font-bold mb-3">The CSV File: <code>[Your Folder Name]_Analysis.csv</code></h3>
@@ -466,7 +560,7 @@
                                         <strong class="font-semibold text-slate-900">Processing_Type:</strong> <code>Automatic</code> or <code>Manual</code> (how the data was generated).
                                     </div>
                                     <div>
-                                        <strong class="font-semibold text-slate-900">Filter:</strong> Records the denoise filter used during segmentation (e.g., <code>Bilateral</code> or <code>Gaussian</code>) for traceability.
+                                        <strong class="font-semibold text-slate-900">Filter:</strong> Records the segmentation method used (for example, <code>Bilateral</code>, <code>Gaussian</code>, or the name declared by the loaded AI model) for traceability.
                                     </div>
                                     <div>
                                         <strong class="font-semibold text-slate-900">Object_ID:</strong> The unique numerical ID assigned to the specific organoid (e.g., <code>01</code>, <code>02</code>).
@@ -531,24 +625,29 @@
                                     <p class="mt-2">This is your 3-panel diagnostic plot, used to validate the analysis.</p>
                                     <ul class="list-disc list-outside pl-5 mt-3 space-y-2">
                                         <li><strong>Original:</strong> Your source image.</li>
-                                        <li><strong>Threshold:</strong> <span class="bg-yellow-100 text-yellow-800 font-semibold p-1 rounded">This is the most important image for troubleshooting!</span> This is the black-and-white "mask" the computer used. The organoid <em>must</em> be a solid white shape.</li>
+                                        <li><strong>Threshold / AI Mask:</strong> <span class="bg-yellow-100 text-yellow-800 font-semibold p-1 rounded">This is the most important image for troubleshooting!</span> This is the black-and-white mask the computer used. The organoid <em>must</em> be a solid white shape without unwanted background regions.</li>
                                         <li><strong>Validation:</strong> A clean view of just the contour lines, with no text.</li>
                                     </ul>
                                 </div>
 
                                 <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
-                                    <strong class="font-semibold text-slate-900 text-lg"><code>..._clean.png</code></strong>
+                                    <strong class="font-semibold text-slate-900 text-lg"><code>Clean/..._clean.png</code></strong>
                                     <p class="mt-2">This image is <strong class="font-semibold">only</strong> created if you set a scale bar and use the Isolated Spheroid mode. It is your original cropped photo with only the scale bar added. It's perfect for presentations or publications.</p>
+                                </div>
+
+                                <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm">
+                                    <strong class="font-semibold text-slate-900 text-lg"><code>Mask/..._mask.png</code></strong>
+                                    <p class="mt-2">This binary mask is created only when <strong>Generate Mask Images</strong> is enabled. It contains the exact foreground mask used for contour extraction and measurements, whether generated by Bilateral, Gaussian, or AI segmentation.</p>
                                 </div>
                             </div>
                         </div>
                     </section>
 
                     <section id="bioanalysis" class="mb-8">
-                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">5. Statistical Bioanalysis & Kinetics</h2>
+                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">6. Statistical Bioanalysis & Kinetics</h2>
                         
                         <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm mb-6 text-base md:text-lg leading-relaxed space-y-4">
-                            <p>The <strong>Statistical Bioanalysis (PCA & Kinetics)</strong> module enables downstream processing across multiple experimental conditions. It consolidates multiple CarcinoMeter spreadsheets, integrates metadata (Treatment & Time), performs unsupervised dimensionality reduction using <strong>Principal Component Analysis (PCA)</strong>, and generates customizable publication-ready graphics alongside high-resolution kinetics image matrices.</p>
+                            <p>The <strong>Statistical Bioanalysis (PCA & Kinetics)</strong> module enables downstream processing across multiple experimental conditions. It consolidates multiple CarcinoMeter spreadsheets and integrates <strong>Experiment</strong>, <strong>Treatment</strong>, and <strong>Time</strong> metadata. The experiment identifier can be used to filter the PCA plots and, in the trajectory map, to draw separate trajectories for each experiment. It then performs unsupervised dimensionality reduction using <strong>Principal Component Analysis (PCA)</strong> and generates customizable publication-ready graphics alongside high-resolution kinetics image matrices.</p>
                         </div>
 
                         <div class="space-y-6">
@@ -571,7 +670,7 @@
                                     </li>
                                     <li>
                                         <strong>Select PCA Features & Control Baseline:</strong> 
-                                        <p class="mt-1">Choose at least 2 morphometric variables (Area, Perimeter, Circularity, Roughness, Aspect_Ratio) to feed into the standardization and PCA model. Next, designate an optional <strong>Baseline Control</strong> group to anchor kinetic delta values (ΔPC1 relative to T0).</p>
+                                        <p class="mt-1">Choose at least 2 morphometric variables (Area, Perimeter, Circularity, Roughness, Aspect_Ratio) to feed into the standardization and PCA model. <strong>Experiment</strong> is metadata rather than a PCA feature: it is used to filter plots and to separate trajectories by experiment. Next, designate an optional <strong>Baseline Control</strong> group to anchor kinetic delta values (ΔPC1 relative to T0).</p>
                                     </li>
                                     <li>
                                         <strong>Set Output & Run:</strong> Select the output destination directory and click <strong>Run</strong>. The pipeline computes the eigenvalues, generates PCA coordinates, renders standard charts, and exports the master dataset.
@@ -645,7 +744,7 @@
                     </section>
 
                     <section id="audit" class="mb-8">
-                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">6. Cryptography & Auditing</h2>
+                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">7. Cryptography & Auditing</h2>
                         <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm text-base md:text-lg leading-relaxed space-y-4">
                             <p>CarcinoMeter includes a built-in <strong>Data Integrity Auditor</strong> to protect your research from accidental or malicious alterations.</p>
                             
@@ -664,7 +763,7 @@
                     </section>
 
                     <section id="logs" class="mb-8">
-                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">7. Log Files</h2>
+                        <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">8. Log Files</h2>
                         <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm text-base md:text-lg leading-relaxed space-y-4">
                             <p>For troubleshooting and record-keeping, CarcinoMeter automatically saves a plain text log file for <strong>every</strong> session you run.</p>
                             <ul class="list-disc list-outside pl-5 space-y-2">
@@ -679,6 +778,42 @@
                     <section class="mb-8">
                         <h2 class="text-2xl font-bold border-b-2 border-red-200 pb-2 mb-4">Program Changelog</h2>
                         <div class="space-y-8">
+                            <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm mb-6">
+                                <h3 class="text-xl font-bold text-slate-900">Version: 1.5.0</h3>
+                                <ul class="list-disc list-outside pl-6 mt-4 space-y-3">
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">ONNX AI Segmentation</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Added the <code>AI Model</code> segmentation method with ONNX Runtime inference.</li>
+                                            <li>Added loading of paired <code>.onnx</code> model and <code>.json</code> configuration files, including automatic companion-file detection when names match.</li>
+                                            <li>Added support for configurable tensor layout, normalization, input dimensions, output activation, threshold, direct resize, letterbox padding, centered crop, and overlapping tiled inference.</li>
+                                            <li>Integrated the loaded model name into the CSV <code>Filter</code> field for result traceability.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Segmentation Validation &amp; Outputs</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Added the <strong>Generate Mask Images</strong> option to export the exact binary mask used by measurements.</li>
+                                            <li>Updated diagnostic images to identify AI-generated masks as <code>AI Mask</code>.</li>
+                                            <li>Improved model-loading validation and explicit error messages for missing dependencies, incompatible configurations, and invalid model files.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Reference Model &amp; Documentation</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Documented integration with <a href="https://github.com/carvalho-bea/InflammaU-Net" target="_blank" rel="noopener noreferrer" style="text-decoration: underline;">InflammaU-Net</a>, a U-Net model for automated segmentation of 3D spheroids and organoids in microscopy.</li>
+                                            <li>Expanded the help guide with detailed instructions for Bilateral, Gaussian, and AI segmentation, model preparation, validation, and troubleshooting.</li>
+                                        </ul>
+                                    </li>
+                                    <li>
+                                        <strong class="font-semibold text-slate-800">Auditing Improvements</strong><br>
+                                        <ul class="list-circle list-outside pl-6 mt-2 space-y-1">
+                                            <li>Extended PNG auditing to recursively inspect image folders and report paths relative to the selected root directory.</li>
+                                        </ul>
+                                    </li>
+                                </ul>
+                            </div>
+
                             <div class="bg-white border border-gray-200 rounded-lg p-6 shadow-sm mb-6">
                                 <h3 class="text-xl font-bold text-slate-900">Version: 1.1.0</h3>
                                 <ul class="list-disc list-outside pl-6 mt-4 space-y-3">
