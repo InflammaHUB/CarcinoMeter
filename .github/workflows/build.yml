@@ -15,13 +15,18 @@ on:
         options:
           - release
           - prerelease
+      release_description:
+        description: 'Release description'
+        type: string
+        required: true
+        default: 'Official release of CarcinoMeter. Built automatically for Windows, Linux, and macOS.'
 
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, ubuntu-22.04, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
     - name: Checkout repository
@@ -161,7 +166,10 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.version_tag }}
           name: CarcinoMeter ${{ github.event.inputs.version_tag }}
-          body: "Release (${{ github.event.inputs.release_type }}) of CarcinoMeter. Built automatically for Windows, Linux, and macOS."
+          body: |
+            ${{ github.event.inputs.release_description }}
+
+            Release type: ${{ github.event.inputs.release_type }}.
           prerelease: ${{ github.event.inputs.release_type == 'prerelease' }}
           files: |
             ./artifacts/CarcinoMeter_Windows.exe
